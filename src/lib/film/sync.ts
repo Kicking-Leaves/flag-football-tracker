@@ -168,7 +168,7 @@ export function buildPlayItems(
       endAt: adj?.end ?? loggedAt + postRollS * 1000,
       adjusted: Boolean(adj),
       label: playLabel(number, entry),
-      players: [entry.passer, entry.receiver, entry.rusher, entry.defender].filter((x): x is string => Boolean(x)),
+      players: [entry.passer, entry.receiver, entry.rusher, entry.defender, entry.defender2].filter((x): x is string => Boolean(x)),
       touchdown: Boolean(entry.touchdown || entry.interceptionReturnTD),
       turnover: Boolean(entry.interception || entry.fumble === "lost" || entry.turnover),
       penalty: entry.playType === "penalty",

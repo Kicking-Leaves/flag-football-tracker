@@ -276,6 +276,11 @@ export interface Play {
   receiver?: string | null;
   rusher?: string | null;
   defender?: string | null;
+  /**
+   * A second defender sharing a flag pull (or player sack) with defender.
+   * Each gets half credit for the flag pull, tackle for loss and sack.
+   */
+  defender2?: string | null;
 
   /**
    * When the scorer recorded this entry, as local wall-clock time with its UTC
@@ -383,6 +388,7 @@ export interface PlayData {
   receiver?: string | null;
   rusher?: string | null;
   defender?: string | null;
+  defender2?: string | null;
 }
 
 /**

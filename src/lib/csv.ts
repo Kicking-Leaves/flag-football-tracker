@@ -306,6 +306,7 @@ export function generatePlayByPlayCSV(
       "Receiver",
       "Rusher",
       "Defender",
+      "Split With",
     ],
   ];
 
@@ -329,6 +330,7 @@ export function generatePlayByPlayCSV(
       who(p.receiver),
       who(p.rusher),
       who(p.defender),
+      who(p.defender2),
     ]);
   });
 

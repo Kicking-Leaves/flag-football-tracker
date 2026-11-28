@@ -108,7 +108,7 @@ describe("generatePlayByPlayCSV", () => {
   it("has a header and one row per recorded entry", () => {
     const lines = generatePlayByPlayCSV(sampleGame()).split("\n");
     expect(lines[0]).toBe(
-      "#,Recorded At,Clock Time,Half,Offense,Down,To Go,Ball On,Type,Yards,Result,Scoring,Passer,Receiver,Rusher,Defender",
+      "#,Recorded At,Clock Time,Half,Offense,Down,To Go,Ball On,Type,Yards,Result,Scoring,Passer,Receiver,Rusher,Defender,Split With",
     );
     expect(lines).toHaveLength(5);
   });
