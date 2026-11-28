@@ -40,6 +40,8 @@ type Players = {
   receiver: string;
   rusher: string;
   defender: string;
+  /** Shares the flag pull with defender (half credit each). */
+  defender2: string;
 };
 
 type Flags = {
@@ -105,7 +107,9 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
     receiver: initial?.receiver ?? "",
     rusher: initial?.rusher ?? "",
     defender: initial?.defender ?? "",
+    defender2: initial?.defender2 ?? "",
   });
+  const [split, setSplit] = useState(Boolean(initial?.defender2));
   const [flags, setFlags] = useState<Flags>(initialFlags(initial, isOffense));
   const [returnTD, setReturnTD] = useState(Boolean(initial?.interceptionReturnTD));
   const [returnSpot, setReturnSpot] = useState(initial?.returnSpot ?? 20);
@@ -122,13 +126,17 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
       receiver: "",
       rusher: isOffense ? lastRusher : "",
       defender: "",
+      defender2: "",
     });
+    setSplit(false);
     setYards(0);
   }
 
   const isPunt = playType === "punt";
   const isCoverageSack = playType === "pass" && flags.sack === "coverage";
   const isSack = playType === "pass" && flags.sack !== null;
+  // Two defenders can share a flag pull, including a sack.
+  const canSplit = !isOffense && !isPunt && !isCoverageSack && flags.flagPull;
   // Fumbles happen on runs and after a catch.
   const canFumble = playType === "run" || (playType === "pass" && flags.complete && !isSack);
 
@@ -208,6 +216,10 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
       receiver: playType === "pass" && complete ? players.receiver || null : null,
       rusher: playType === "run" ? players.rusher || null : null,
       defender: !isOffense && !isCoverageSack ? players.defender || null : null,
+      defender2:
+        canSplit && split && players.defender && players.defender2 && players.defender2 !== players.defender
+          ? players.defender2
+          : null,
     };
     if (editing && playData.interception) {
       playData.interceptionReturnTD = returnTD;
@@ -227,7 +239,9 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
       receiver: "",
       rusher: isOffense ? players.rusher : "",
       defender: "",
+      defender2: "",
     });
+    setSplit(false);
     setFlags(isOffense ? offenseFlagDefaults : defenseFlagDefaults);
   }
 
@@ -236,6 +250,7 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
     onChange: (v: string) => void,
     placeholder: string,
     focus: string,
+    exclude?: string,
   ) => (
     <select
       value={value}
@@ -243,7 +258,7 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
       className={`w-full rounded-xl border-2 border-gray-300 px-4 py-3 font-semibold focus:outline-none ${focus}`}
     >
       <option value="">{placeholder}</option>
-      {sortedRoster.map((p) => (
+      {sortedRoster.filter((p) => p.id !== exclude).map((p) => (
         <option key={p.id} value={p.id}>
           #{p.number} {p.name}
         </option>
@@ -314,7 +329,49 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
           ) : isCoverageSack ? (
             <p className="text-sm text-gray-500">No defender is credited on a coverage sack.</p>
           ) : (
-            playerSelect(players.defender, (v) => setPlayers({ ...players, defender: v }), "Select Defender", "focus:border-purple-500")
+            <div className="space-y-3">
+              {playerSelect(
+                players.defender,
+                (v) => setPlayers({ ...players, defender: v, defender2: v === players.defender2 ? "" : players.defender2 }),
+                "Select Defender",
+                "focus:border-purple-500",
+              )}
+              {canSplit &&
+                (split ? (
+                  <>
+                    {playerSelect(
+                      players.defender2,
+                      (v) => setPlayers({ ...players, defender2: v }),
+                      "Select 2nd Defender",
+                      "focus:border-purple-500",
+                      players.defender,
+                    )}
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs text-gray-500">
+                        Shared {isSack ? "sack" : "flag pull"}: each defender gets half credit.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSplit(false);
+                          setPlayers({ ...players, defender2: "" });
+                        }}
+                        className="shrink-0 text-sm font-semibold text-gray-500 underline"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setSplit(true)}
+                    className="w-full rounded-xl border-2 border-dashed border-gray-300 py-2 text-sm font-semibold text-gray-600"
+                  >
+                    + Split with a 2nd defender
+                  </button>
+                ))}
+            </div>
           )}
         </div>
       )}

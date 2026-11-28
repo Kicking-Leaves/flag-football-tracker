@@ -243,7 +243,19 @@ function normalizePlayData(input: PlayData): PlayData {
     d.safety = false;
   }
   if (!d.fumble) delete d.fumble;
+  // A shared flag pull needs two different defenders.
+  if (!d.flagPull || !d.defender || !d.defender2 || d.defender2 === d.defender) delete d.defender2;
   return d;
+}
+
+/**
+ * Who gets credit for a flag pull (and the sack or tackle for loss with it),
+ * and how much: 1 for a lone defender, half each when two share it.
+ */
+export function flagPullCredits(p: Pick<Play, "defender" | "defender2">): [string, number][] {
+  if (!p.defender) return [];
+  if (p.defender2 && p.defender2 !== p.defender) return [[p.defender, 0.5], [p.defender2, 0.5]];
+  return [[p.defender, 1]];
 }
 
 /**
@@ -329,10 +341,13 @@ export function addPlay(state: GameState, input: PlayData): GameState {
     if (playData.touchdown) g.score.opponent += 6;
 
     if (playData.flagPull && playData.defender && g.playerStats[playData.defender]) {
-      const d = g.playerStats[playData.defender];
-      d.defense.flagPulls++;
       g.stats.defense.flagPulls++;
-      if (playData.yards < 0) d.defense.tacklesForLoss++;
+      for (const [id, share] of flagPullCredits(playData)) {
+        const d = g.playerStats[id]?.defense;
+        if (!d) continue;
+        d.flagPulls += share;
+        if (playData.yards < 0) d.tacklesForLoss += share;
+      }
     }
     if (playData.interception && playData.defender && g.playerStats[playData.defender]) {
       g.playerStats[playData.defender].defense.interceptions++;
@@ -756,6 +771,7 @@ function playDataFrom(e: Play, possession: Possession): PlayData {
     receiver: e.receiver ?? null,
     rusher: e.rusher ?? null,
     defender: e.defender ?? null,
+    defender2: e.defender2 ?? null,
   };
 }
 

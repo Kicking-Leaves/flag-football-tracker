@@ -3,7 +3,7 @@
 // edits), and counting from it lets older games' coverage sacks count too.
 
 import type { FumbleStats, GameState, PlayerStats, SackStats } from "./types";
-import { isCoverageSack, isPlayerSack } from "./game-engine";
+import { flagPullCredits, isCoverageSack, isPlayerSack } from "./game-engine";
 
 export function emptySackStats(): SackStats {
   return { playerSacks: 0, coverageSacks: 0, sackedAllowed: 0, coverageSacksAllowed: 0 };
@@ -28,7 +28,7 @@ export function addFumbleStats(into: FumbleStats, from: FumbleStats): void {
 
 export { isCoverageSack, isPlayerSack };
 
-/** Team sack totals plus player sacks by roster id. */
+/** Team sack totals plus player sacks by roster id (a shared sack is half each). */
 export function gameSackStats(gd: Pick<GameState, "plays">): {
   team: SackStats;
   byPlayer: Record<string, number>;
@@ -43,7 +43,7 @@ export function gameSackStats(gd: Pick<GameState, "plays">): {
     } else if (isPlayerSack(p)) {
       if (defending) {
         team.playerSacks++;
-        if (p.defender) byPlayer[p.defender] = (byPlayer[p.defender] ?? 0) + 1;
+        for (const [id, share] of flagPullCredits(p)) byPlayer[id] = (byPlayer[id] ?? 0) + share;
       } else {
         team.sackedAllowed++;
       }

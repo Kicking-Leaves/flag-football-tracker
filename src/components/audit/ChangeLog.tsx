@@ -51,7 +51,7 @@ const PAGE = 50;
 
 // Keys the engine fills in for every entry; differences in them aren't edits.
 const IGNORED_KEYS = new Set(["id", "recordedAt", "down", "yardsToGo", "lineOfScrimmage", "firstDownTarget", "half"]);
-const PLAYER_KEYS = new Set(["passer", "receiver", "rusher", "defender"]);
+const PLAYER_KEYS = new Set(["passer", "receiver", "rusher", "defender", "defender2"]);
 
 function fmtTime(ts: string): string {
   return new Date(ts).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "medium" });
@@ -208,9 +208,9 @@ function AuditItem({ row: r, roster, showGame }: { row: AuditRow; roster: Record
   const line = (e: Play) => {
     const result = describeResult(e, names);
     const yards = ["pass", "run"].includes(e.playType) && !(e.sack && e.sackType === "coverage") ? ` ${e.yards >= 0 ? "+" : ""}${e.yards} yds` : "";
-    const people = ["passer", "receiver", "rusher", "defender"]
+    const people = ["passer", "receiver", "rusher", "defender", "defender2"]
       .filter((k) => e[k as keyof Play])
-      .map((k) => `${k} ${who(e[k as keyof Play])}`)
+      .map((k) => `${k === "defender2" ? "2nd defender" : k} ${who(e[k as keyof Play])}`)
       .join(", ");
     return `${describePlayType(e)}${yards}${result ? ` — ${result}` : ""}${people ? ` (${people})` : ""}`;
   };

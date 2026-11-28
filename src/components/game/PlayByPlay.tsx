@@ -115,7 +115,7 @@ export default function PlayByPlay({ state, teamName, opponentName, canEdit, onC
       e.passer && `Passer ${who(e.passer)}`,
       e.receiver && `Receiver ${who(e.receiver)}`,
       e.rusher && `Rusher ${who(e.rusher)}`,
-      e.defender && `Defender ${who(e.defender)}`,
+      e.defender && (e.defender2 ? `Defenders ${who(e.defender)} & ${who(e.defender2)} (split)` : `Defender ${who(e.defender)}`),
     ]
       .filter(Boolean)
       .join(" · ");
@@ -276,7 +276,7 @@ function EntryEditor({
           key={possession}
           state={{ possession, yardsToGo: e.yardsToGo, lineOfScrimmage: e.lineOfScrimmage }}
           roster={roster}
-          initial={possession === e.possession ? e : { ...e, possession, passer: null, receiver: null, rusher: null, defender: null }}
+          initial={possession === e.possession ? e : { ...e, possession, passer: null, receiver: null, rusher: null, defender: null, defender2: null }}
           submitLabel={editing.isNew ? "Add play" : "Save play"}
           onSubmit={(data: PlayEntryResult) => onSave({ ...base, ...data, possession } as Play)}
         />
