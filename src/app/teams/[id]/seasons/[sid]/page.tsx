@@ -12,6 +12,7 @@ import {
 import { can } from "@/lib/permissions";
 import { generateSeasonCSV } from "@/lib/csv";
 import {
+  EXHIBITION_TYPES,
   GAME_TYPE_LABELS,
   inSeasonScope,
   type Game,
@@ -50,9 +51,10 @@ export default async function SeasonDetailPage({
   const canExport = can(role, "exportStats");
   const stats = computeSeasonStats(games);
   const postseason = computeSeasonStats(games, "postseason");
-  const scrimmages = games.filter(
-    (g) => g.status === "completed" && g.game_type === "scrimmage",
-  ).length;
+  const exhibitions = EXHIBITION_TYPES.map((type) => {
+    const n = games.filter((g) => g.status === "completed" && g.game_type === type).length;
+    return n > 0 ? `${n} ${GAME_TYPE_LABELS[type].toLowerCase()}${n === 1 ? "" : "s"}` : null;
+  }).filter(Boolean);
   const exportTitle = `${team.name} ${season.displayName}`;
   const safeBase = exportTitle.replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
   const exportOptions: SeasonExportOption[] = (
@@ -106,10 +108,8 @@ export default async function SeasonDetailPage({
               {postseason.ties > 0 ? `-${postseason.ties}` : ""}
             </p>
           )}
-          {scrimmages > 0 && (
-            <p className="mt-1 text-sm text-green-100">
-              Not counting {scrimmages} {scrimmages === 1 ? "scrimmage" : "scrimmages"}
-            </p>
+          {exhibitions.length > 0 && (
+            <p className="mt-1 text-sm text-green-100">Not counting {exhibitions.join(" or ")}</p>
           )}
           <div className={`mt-4 grid gap-3 ${canCreate ? "grid-cols-2" : "grid-cols-1"}`}>
             <Link
@@ -297,7 +297,7 @@ export default async function SeasonDetailPage({
   );
 }
 
-/** Marks scrimmages and postseason games; regular season games need no tag. */
+/** Marks scrimmages, jamborees and postseason games; regular season games need no tag. */
 function GameTypeTag({ game }: { game: Game }) {
   const type = game.game_type ?? "regular";
   if (type === "regular") return null;

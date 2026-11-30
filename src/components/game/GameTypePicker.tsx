@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { updateGameType } from "@/lib/db";
 import { GAME_TYPES, GAME_TYPE_LABELS, type GameType } from "@/lib/types";
 
-/** Lets scorers change a game between scrimmage, regular season and postseason. */
+/** Lets scorers change a game between scrimmage, jamboree, regular season and postseason. */
 export default function GameTypePicker({ gameId, value }: { gameId: string; value: GameType }) {
   const router = useRouter();
   const [current, setCurrent] = useState<GameType>(value);

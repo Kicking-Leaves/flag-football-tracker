@@ -57,7 +57,7 @@ export default function SeasonExport({
       )}
       <p className="mt-3 text-xs text-gray-500">
         Team and player stats. Full season is regular season plus postseason.
-        Scrimmages aren&apos;t included; export a scrimmage from its game page.
+        Scrimmages and jamborees aren&apos;t included; export one from its game page.
       </p>
     </div>
   );
