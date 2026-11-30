@@ -103,18 +103,29 @@ export type DefensePosition = (typeof DEFENSE_POSITIONS)[number];
 /** scheduled = created but scoring hasn't started. */
 export type GameStatus = "scheduled" | "in_progress" | "completed";
 
-/** Scrimmages don't count toward season stats; regular and postseason games do. */
-export const GAME_TYPES = ["scrimmage", "regular", "postseason"] as const;
+/**
+ * Scrimmages and jamborees are exhibitions: they don't count toward season
+ * stats or the record. Regular and postseason games do.
+ */
+export const GAME_TYPES = ["scrimmage", "jamboree", "regular", "postseason"] as const;
 export type GameType = (typeof GAME_TYPES)[number];
 export const GAME_TYPE_LABELS: Record<GameType, string> = {
   scrimmage: "Scrimmage",
+  jamboree: "Jamboree",
   regular: "Regular season",
   postseason: "Postseason",
 };
 
-/** True when the game's stats count toward the season (not a scrimmage). */
+/** Game types whose stats don't count toward the season. */
+export const EXHIBITION_TYPES: readonly GameType[] = ["scrimmage", "jamboree"];
+
+export function isExhibition(type: GameType | null | undefined): boolean {
+  return EXHIBITION_TYPES.includes(type ?? "regular");
+}
+
+/** True when the game's stats count toward the season (not a scrimmage or jamboree). */
 export function countsForSeason(game: { game_type?: GameType | null }): boolean {
-  return (game.game_type ?? "regular") !== "scrimmage";
+  return !isExhibition(game.game_type);
 }
 
 /** Which games a season export covers. "full" = regular season + postseason. */
@@ -127,7 +138,7 @@ export const SEASON_SCOPE_LABELS: Record<SeasonScope, string> = {
 
 export function inSeasonScope(game: { game_type?: GameType | null }, scope: SeasonScope): boolean {
   const type = game.game_type ?? "regular";
-  if (type === "scrimmage") return false;
+  if (isExhibition(type)) return false;
   return scope === "full" || type === scope;
 }
 export type GameResult = "win" | "loss" | "tie";

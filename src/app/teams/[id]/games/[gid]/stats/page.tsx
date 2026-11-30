@@ -96,7 +96,7 @@ export default async function GameStatsPage({
           )}
           {!countsForSeason(game) && (
             <p className="mt-1 text-xs text-purple-100">
-              Scrimmage stats don&apos;t count toward season stats.
+              {GAME_TYPE_LABELS[gameType]} stats don&apos;t count toward season stats.
             </p>
           )}
           <div className="mt-4 flex flex-wrap gap-2">

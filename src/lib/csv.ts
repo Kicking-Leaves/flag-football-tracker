@@ -341,7 +341,7 @@ export function generatePlayByPlayCSV(
 
 /**
  * Season totals (team and player) for one scope: regular season, postseason,
- * or full season (both). Scrimmages are never included. Pass the season's
+ * or full season (both). Scrimmages and jamborees are never included. Pass the season's
  * games to list the ones the totals cover.
  */
 export function generateSeasonCSV(
@@ -361,7 +361,7 @@ export function generateSeasonCSV(
     ["Games Played", stats.gamesPlayed],
     ["Points For", stats.totalPointsFor],
     ["Points Against", stats.totalPointsAgainst],
-    ["Note", "Scrimmages are not included."],
+    ["Note", "Scrimmages and jamborees are not included."],
     [],
     ...teamStatRows(stats.offense, stats.defense, stats.sacks, stats.fumbles, "TEAM "),
     ...playerStatRows(Object.values(stats.playerStats), "SEASON LEADERS - "),

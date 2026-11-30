@@ -13,7 +13,7 @@ import {
 } from "@/lib/db";
 import { makeInitialGameState } from "@/lib/game-engine";
 import type { GameType, Season } from "@/lib/types";
-import { GAME_TYPES, GAME_TYPE_LABELS } from "@/lib/types";
+import { GAME_TYPES, GAME_TYPE_LABELS, isExhibition } from "@/lib/types";
 import { can } from "@/lib/permissions";
 
 export default function NewGamePage({
@@ -204,7 +204,7 @@ export default function NewGamePage({
               <label className="mb-2 block text-sm font-bold text-gray-700">
                 Game type
               </label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 {GAME_TYPES.map((t) => (
                   <button
                     key={t}
@@ -220,9 +220,9 @@ export default function NewGamePage({
                   </button>
                 ))}
               </div>
-              {gameType === "scrimmage" && (
+              {isExhibition(gameType) && (
                 <p className="mt-2 text-sm text-gray-600">
-                  Scrimmage stats don&apos;t count toward season stats.
+                  {GAME_TYPE_LABELS[gameType]} stats don&apos;t count toward season stats.
                 </p>
               )}
             </div>

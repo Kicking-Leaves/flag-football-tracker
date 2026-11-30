@@ -3,7 +3,7 @@ import { computePlayerSeasonStats, computeSeasonStats } from "../db";
 import { addPlay } from "../game-engine";
 import { gameSackStats, playerStatsWithDerived } from "../derived-stats";
 import { generateGameCSV, generatePlayByPlayCSV, generateSeasonCSV } from "../csv";
-import { countsForSeason, inSeasonScope, type Game, type GameType } from "../types";
+import { GAME_TYPE_LABELS, countsForSeason, inSeasonScope, isExhibition, type Game, type GameType } from "../types";
 import { makeGame, makeGameState, PLAYER_DB, PLAYER_QB } from "./helpers";
 
 function typed(type: GameType | undefined, result: "win" | "loss" = "win", pf = 14, pa = 7): Game {
@@ -162,5 +162,16 @@ describe("exports", () => {
     expect(csv).toContain("Bothell");
     expect(csv).not.toContain("Monroe");
     expect(csv).not.toContain("Redmond");
+  });
+});
+
+describe("jamborees", () => {
+  it("are exhibitions like scrimmages", () => {
+    expect(countsForSeason({ game_type: "jamboree" })).toBe(false);
+    expect(inSeasonScope({ game_type: "jamboree" }, "full")).toBe(false);
+    expect(inSeasonScope({ game_type: "jamboree" }, "regular")).toBe(false);
+    expect(isExhibition("jamboree")).toBe(true);
+    expect(isExhibition("postseason")).toBe(false);
+    expect(GAME_TYPE_LABELS.jamboree).toBe("Jamboree");
   });
 });

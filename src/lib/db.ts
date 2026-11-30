@@ -1007,7 +1007,7 @@ export async function startGame(
   if (error) throw error;
 }
 
-/** Changes a game between scrimmage, regular season and postseason. */
+/** Changes a game between scrimmage, jamboree, regular season and postseason. */
 export async function updateGameType(
   supabase: SupabaseClient,
   gameId: string,
