@@ -53,6 +53,11 @@ export default function Scoreboard({
           <p className="mt-1 text-sm text-gray-300">{bug.fieldLabel}</p>
         </div>
       )}
+      {!bug.downLabel && !bug.final && (
+        <div className="mt-4 rounded-xl bg-gray-800 p-4 text-center text-2xl font-bold text-yellow-400">
+          {bug.primaryLabel}
+        </div>
+      )}
     </div>
   );
 }

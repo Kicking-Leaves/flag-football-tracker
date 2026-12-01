@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { getOverlayScoreboard } from "@/lib/db";
-import { overlayScorebug, type ScorebugData } from "@/lib/scorebug";
+import { overlayFrames, type OverlayFrames, type ScorebugData } from "@/lib/scorebug";
 import ScorebugBar, {
   type ScorebugPosition,
 } from "@/components/overlay/ScorebugBar";
@@ -15,8 +15,8 @@ const TICK_MS = 250;
 
 interface OverlayScorebugProps {
   token: string;
-  /** Null while a team link has no game to show: the overlay stays empty. */
-  initial: ScorebugData | null;
+  /** What to show first; `after` is null while a team link has no game to show. */
+  initial: OverlayFrames;
   position: ScorebugPosition;
   /**
    * Seconds to hold each update back before showing it. The video path (encode
@@ -29,9 +29,19 @@ interface OverlayScorebugProps {
 }
 
 interface Snapshot {
-  /** When this state became visible-eligible (wall clock ms). */
+  /** When this state was fetched (wall clock ms); shown delayMs later. */
   at: number;
-  data: ScorebugData | null;
+  frames: OverlayFrames;
+}
+
+/** Changes worth queueing; the try's remaining time shrinks on every poll. */
+function framesKey(f: OverlayFrames): string {
+  return JSON.stringify([f.tryResult, f.after]);
+}
+
+/** The frame to draw for a snapshot, given the delayed clock. */
+function frameAt(s: Snapshot, delayedNow: number): ScorebugData | null {
+  return s.frames.tryResult && delayedNow < s.at + s.frames.tryMs ? s.frames.tryResult : s.frames.after;
 }
 
 export default function OverlayScorebug({
@@ -49,8 +59,10 @@ export default function OverlayScorebug({
   // immediately rather than leaving the frame empty for `delaySeconds` at
   // stream start. The queue only holds changes still waiting out the delay.
   const queue = useRef<Snapshot[]>([]);
-  const lastQueued = useRef<ScorebugData | null>(initial);
-  const [visible, setVisible] = useState<ScorebugData | null>(initial);
+  const lastQueued = useRef<string>(framesKey(initial));
+  // The initial snapshot counts as already delayed, so it shows at once.
+  const [current, setCurrent] = useState<Snapshot>(() => ({ at: Date.now() - delayMs, frames: initial }));
+  const [visible, setVisible] = useState<ScorebugData | null>(() => initial.tryResult ?? initial.after);
   const [stale, setStale] = useState(false);
 
   // Poll the narrow RPC. One row, a handful of scalars — cheap enough that
@@ -62,10 +74,11 @@ export default function OverlayScorebug({
       try {
         const row = await getOverlayScoreboard(supabase, token);
         if (cancelled || !row) return;
-        const data = overlayScorebug(row);
-        if (JSON.stringify(lastQueued.current) !== JSON.stringify(data)) {
-          lastQueued.current = data;
-          queue.current.push({ at: Date.now(), data });
+        const frames = overlayFrames(row);
+        const key = framesKey(frames);
+        if (lastQueued.current !== key) {
+          lastQueued.current = key;
+          queue.current.push({ at: Date.now(), frames });
         }
         setStale(false);
       } catch {
@@ -93,10 +106,13 @@ export default function OverlayScorebug({
       while (queue.current.length > 0 && queue.current[0].at <= cutoff) {
         next = queue.current.shift();
       }
-      if (next) setVisible(next.data);
+      if (next) setCurrent(next);
+      // A try's result gives way to the next possession after a few seconds.
+      const frame = frameAt(next ?? current, cutoff);
+      setVisible((v) => (JSON.stringify(v) === JSON.stringify(frame) ? v : frame));
     }, TICK_MS);
     return () => clearInterval(id);
-  }, [delayMs]);
+  }, [delayMs, current]);
 
   return (
     <div

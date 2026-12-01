@@ -749,6 +749,43 @@ export function lastScoringCheckEntry(plays: Play[]): Play | undefined {
   return undefined;
 }
 
+/**
+ * A touchdown was just scored and its try (point after) hasn't been logged.
+ * Overtime has no point after: OT possessions are conversions only.
+ * Mirrored in SQL by rr_get_overlay_scoreboard; keep the two in step.
+ */
+export function awaitingPointAfter(
+  state: Pick<GameState, "plays" | "completed" | "isOvertime">,
+): boolean {
+  if (state.completed || state.isOvertime) return false;
+  const last = lastScoringCheckEntry(state.plays);
+  return Boolean(
+    last &&
+      !isMarker(last) &&
+      (last.touchdown || last.interceptionReturnTD) &&
+      !last.isPointAfter &&
+      !last.isOvertimeConversion,
+  );
+}
+
+export interface TryResult {
+  /** 1, 2 or 3 points. */
+  attempt: number;
+  success: boolean;
+  overtime: boolean;
+}
+
+/** The try (point after or OT conversion) when it's the latest entry, else null. */
+export function lastTryResult(state: Pick<GameState, "plays">): TryResult | null {
+  const last = lastScoringCheckEntry(state.plays);
+  if (!last || last.playType !== "point_after") return null;
+  return {
+    attempt: last.attempt ?? 1,
+    success: Boolean(last.success),
+    overtime: Boolean(last.isOvertimeConversion),
+  };
+}
+
 // ---------- Rebuilding from the log ----------
 
 function playDataFrom(e: Play, possession: Possession): PlayData {
