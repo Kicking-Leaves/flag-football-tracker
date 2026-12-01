@@ -16,7 +16,7 @@ import OvertimeSetupDialog from "@/components/game/OvertimeSetupDialog";
 import OvertimeConversionEntry from "@/components/game/OvertimeConversionEntry";
 import InGameStatsPanel from "@/components/game/InGameStatsPanel";
 import PlayByPlay from "@/components/game/PlayByPlay";
-import { isMarker, lastScoringCheckEntry } from "@/lib/game-engine";
+import { awaitingPointAfter, lastScoringCheckEntry } from "@/lib/game-engine";
 import type { GameState, Possession } from "@/lib/types";
 
 interface GameTrackerProps {
@@ -63,14 +63,7 @@ export default function GameTracker({
   // Player-side touchdown detection. After a TD, the engine keeps the field
   // state put; we surface a "Point After" mode to the user.
   const lastPlay = lastScoringCheckEntry(state.plays);
-  const lastWasTD =
-    lastPlay &&
-    !isMarker(lastPlay) &&
-    (lastPlay.touchdown || lastPlay.interceptionReturnTD) &&
-    !lastPlay.isPointAfter &&
-    !lastPlay.isOvertimeConversion;
-  const needsPointAfter =
-    lastWasTD && !state.completed && !state.isOvertime;
+  const needsPointAfter = awaitingPointAfter(state);
 
   const [mode, setMode] = useState<Mode>("normal");
   const [showSettings, setShowSettings] = useState(false);

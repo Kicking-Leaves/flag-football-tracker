@@ -12,7 +12,7 @@
 
 import type { GameState, Play, Possession } from "@/lib/types";
 import { isMarker, makeInitialGameState, replayTimeline } from "@/lib/game-engine";
-import { ordinal, scorebugFromGameState, type ScorebugData } from "@/lib/scorebug";
+import { TRY_RESULT_MS, ordinal, scorebugFromGameState, type ScorebugData } from "@/lib/scorebug";
 import type { FilmClip } from "./types";
 
 /** The play's snap sits this long after the start of its window once synced. */
@@ -212,14 +212,25 @@ export function scorebugTimeline(state: GameState, teamName: string, opponentNam
   const states = replayTimeline(state);
   const changes: ScorebugTimeline["changes"] = [];
   let last = -Infinity;
+  // After a try, its result shows for TRY_RESULT_MS, then the next possession.
+  let afterTry: { at: number; bug: ScorebugData } | null = null;
   state.plays.forEach((e, i) => {
     const t = entryWallMs(e);
     if (t === null || !states[i]) return;
     // Entries are applied in log order; a timestamp earlier than the one
     // before it (an entry inserted later) takes effect with its neighbour.
     last = Math.max(last, t);
-    changes.push({ at: last, bug: scorebugFromGameState(states[i], teamName, opponentName) });
+    if (afterTry && afterTry.at < last) changes.push(afterTry);
+    afterTry = null;
+    const bug = scorebugFromGameState(states[i], teamName, opponentName);
+    if (e.playType === "point_after" && !states[i].completed) {
+      changes.push({ at: last, bug: scorebugFromGameState(states[i], teamName, opponentName, { showTryResult: true }) });
+      afterTry = { at: last + TRY_RESULT_MS, bug };
+    } else {
+      changes.push({ at: last, bug });
+    }
   });
+  if (afterTry) changes.push(afterTry);
   return { initial, changes };
 }
 
