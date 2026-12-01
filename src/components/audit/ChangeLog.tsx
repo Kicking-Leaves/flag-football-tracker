@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { describePlayType, describeResult } from "@/lib/csv";
-import { GAME_TYPE_LABELS, type GameType, type Play, type RosterEntry } from "@/lib/types";
+import { GAME_TYPE_LABELS, type GameType, type Play, type RosterEntry, playerLabel } from "@/lib/types";
 
 /** One row of rr_game_audit. */
 interface AuditRow {
@@ -202,7 +202,7 @@ function AuditItem({ row: r, roster, showGame }: { row: AuditRow; roster: Record
   const who = (id: unknown) => {
     if (typeof id !== "string" || !id) return "—";
     const p = roster[id];
-    return p ? `#${p.number} ${p.name}` : "(player)";
+    return p ? playerLabel(p) : "(player)";
   };
   const names = { team: r.team_name ?? "Team", opponent: (r.game_label ?? "").replace(/^vs /, "").split(" · ")[0] || "Opponent" };
   const line = (e: Play) => {

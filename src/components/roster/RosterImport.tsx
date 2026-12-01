@@ -92,7 +92,7 @@ export default function RosterImport({
   function whereElse(athleteId: string): string {
     return schoolEntries
       .filter((e) => e.athlete_id === athleteId && e.team_id !== teamId)
-      .map((e) => `${e.team_name} #${e.number}${e.season_name ? ` (${e.season_name})` : ""}`)
+      .map((e) => `${e.team_name}${e.number ? ` #${e.number}` : ""}${e.season_name ? ` (${e.season_name})` : ""}`)
       .join(", ");
   }
 
@@ -261,7 +261,7 @@ export default function RosterImport({
                     >
                       {row.existingPlayer && (
                         <option value={`update:${row.existingPlayer.id}`}>
-                          Update #{row.existingPlayer.number} on this roster
+                          Update {row.existingPlayer.number ? `#${row.existingPlayer.number}` : row.name} on this roster
                         </option>
                       )}
                       {row.candidates.map((a) => {

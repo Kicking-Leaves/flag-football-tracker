@@ -1,5 +1,6 @@
 "use client";
 
+import { playerLabel, comparePlayers } from "@/lib/types";
 import { useState } from "react";
 import type { PointAfterData, RosterEntry, TryPoints } from "@/lib/types";
 
@@ -39,8 +40,7 @@ export default function PointAfterEntry({
   const isTry = type !== 1;
   const showRoster = scoringTeam === "team" && isTry;
   const sorted = [...roster].sort(
-    (a, b) =>
-      Number(a.number) - Number(b.number) || a.name.localeCompare(b.name),
+    comparePlayers,
   );
 
   function handleSubmit() {
@@ -112,7 +112,7 @@ export default function PointAfterEntry({
                       <option value="">Passer</option>
                       {sorted.map((p) => (
                         <option key={p.id} value={p.id}>
-                          #{p.number} {p.name}
+                          {playerLabel(p)}
                         </option>
                       ))}
                     </select>
@@ -125,7 +125,7 @@ export default function PointAfterEntry({
                         <option value="">Receiver</option>
                         {sorted.map((p) => (
                           <option key={p.id} value={p.id}>
-                            #{p.number} {p.name}
+                            {playerLabel(p)}
                           </option>
                         ))}
                       </select>
@@ -141,7 +141,7 @@ export default function PointAfterEntry({
                     <option value="">Rusher</option>
                     {sorted.map((p) => (
                       <option key={p.id} value={p.id}>
-                        #{p.number} {p.name}
+                        {playerLabel(p)}
                       </option>
                     ))}
                   </select>

@@ -1,3 +1,4 @@
+import { playerLabel } from "@/lib/types";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -234,9 +235,11 @@ export default async function PlayerStatsPage({
             ← Roster
           </Link>
           <div className="mt-2 flex items-baseline gap-3">
-            <span className="text-4xl font-bold text-yellow-300">
-              #{player.number}
-            </span>
+            {player.number && (
+              <span className="text-4xl font-bold text-yellow-300">
+                #{player.number}
+              </span>
+            )}
             <h1 className="text-3xl font-bold">{player.name}</h1>
           </div>
           <div className="mt-2 space-y-1 text-sm text-blue-100">
@@ -293,8 +296,8 @@ export default async function PlayerStatsPage({
             {careerGamesPlayed === 1 ? "game" : "games"})
           </h2>
           <p className="mb-3 text-xs text-gray-500">
-            Aggregates every completed game on {team.name} where #{player.number}{" "}
-            {player.name} appeared.
+            Aggregates every completed game on {team.name} where{" "}
+            {playerLabel(player)} appeared.
           </p>
           {!showCareerPassing &&
           !showCareerRushing &&
@@ -321,7 +324,7 @@ export default async function PlayerStatsPage({
                 <li key={entry.id} className="flex justify-between gap-3">
                   {entry.id === player.id ? (
                     <span className="font-semibold">
-                      {entry.team_name} #{entry.number}
+                      {entry.team_name}{entry.number ? ` #${entry.number}` : ""}
                       {entry.season_name ? ` · ${entry.season_name}` : ""} (this page)
                     </span>
                   ) : (
@@ -329,7 +332,7 @@ export default async function PlayerStatsPage({
                       href={`/teams/${entry.team_id}/players/${entry.id}`}
                       className="font-semibold text-blue-700 underline"
                     >
-                      {entry.team_name} #{entry.number}
+                      {entry.team_name}{entry.number ? ` #${entry.number}` : ""}
                       {entry.season_name ? ` · ${entry.season_name}` : ""}
                     </Link>
                   )}

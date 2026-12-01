@@ -1,3 +1,4 @@
+import { playerLabel } from "@/lib/types";
 import type { PlayerStats } from "@/lib/types";
 
 interface StatsTableProps {
@@ -47,7 +48,7 @@ export function passingRows(
   return players
     .filter((p) => p.offense.passAttempts > 0)
     .map((p) => [
-      `#${p.number} ${p.name}`,
+      playerLabel(p),
       p.offense.completions,
       p.offense.passAttempts,
       p.offense.passingYards,
@@ -62,7 +63,7 @@ export function rushingRows(
   return players
     .filter((p) => p.offense.rushAttempts > 0)
     .map((p) => [
-      `#${p.number} ${p.name}`,
+      playerLabel(p),
       p.offense.rushAttempts,
       p.offense.rushingYards,
       p.offense.touchdowns,
@@ -75,7 +76,7 @@ export function receivingRows(
   return players
     .filter((p) => p.offense.receptions > 0)
     .map((p) => [
-      `#${p.number} ${p.name}`,
+      playerLabel(p),
       p.offense.receptions,
       p.offense.receivingYards,
       p.offense.touchdowns,
@@ -96,7 +97,7 @@ export function defenseRows(
         (p.defense.fumbleRecoveries ?? 0) > 0,
     )
     .map((p) => [
-      `#${p.number} ${p.name}`,
+      playerLabel(p),
       p.defense.flagPulls,
       p.defense.tacklesForLoss,
       p.defense.sacks ?? 0,

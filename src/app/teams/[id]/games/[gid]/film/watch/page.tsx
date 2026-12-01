@@ -1,3 +1,4 @@
+import { playerLabel } from "@/lib/types";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -69,7 +70,7 @@ export default async function WatchFilmPage({
 
   const playerNames: Record<string, string> = {};
   for (const [id, p] of Object.entries(game.game_data?.playerStats ?? {})) {
-    playerNames[id] = p.number ? `#${p.number} ${p.name}` : p.name;
+    playerNames[id] = playerLabel(p);
   }
 
   return (

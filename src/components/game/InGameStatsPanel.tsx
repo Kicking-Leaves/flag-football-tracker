@@ -1,5 +1,6 @@
 "use client";
 
+import { playerLabel } from "@/lib/types";
 // Slide-over (drawer) overlay that shows live game stats during gameplay.
 // Reads exclusively from the passed-in GameState — no Supabase calls — so the
 // coach can pop it open mid-play without losing context.
@@ -341,7 +342,7 @@ function PlayerRows({ players, headers, cells }: PlayerRowsProps) {
             return (
               <tr key={i} className="border-b border-gray-100">
                 <td className="p-2 font-semibold">
-                  #{p.number} {p.name}
+                  {playerLabel(p)}
                 </td>
                 {row.map((v, j) => (
                   <td key={j} className="p-2 text-right font-semibold">
