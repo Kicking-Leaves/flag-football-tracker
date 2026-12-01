@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { startGame } from "@/lib/db";
 import { makeInitialGameState } from "@/lib/game-engine";
-import { GAME_TYPE_LABELS, type GameType, type Player, type Possession } from "@/lib/types";
+import { GAME_TYPE_LABELS, type GameType, type Player, type Possession, playerLabel, comparePlayers } from "@/lib/types";
 
 /** A scheduled game: confirm who's playing and who has the ball first, then score. */
 export default function StartGame({
@@ -33,7 +33,7 @@ export default function StartGame({
     () =>
       players
         .filter((p) => p.active)
-        .sort((a, b) => Number(a.number) - Number(b.number) || a.name.localeCompare(b.name)),
+        .sort(comparePlayers),
     [players],
   );
   const [selected, setSelected] = useState<Set<string>>(() => new Set(sorted.map((p) => p.id)));
@@ -127,7 +127,7 @@ export default function StartGame({
                       className="h-5 w-5"
                     />
                     <span className="font-semibold">
-                      #{p.number} {p.name}
+                      {playerLabel(p)}
                     </span>
                   </li>
                 ))}

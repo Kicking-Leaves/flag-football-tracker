@@ -1,5 +1,6 @@
 "use client";
 
+import { playerLabel, comparePlayers } from "@/lib/types";
 import { useState } from "react";
 import type {
   FumbleResult,
@@ -141,7 +142,7 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
   const canFumble = playType === "run" || (playType === "pass" && flags.complete && !isSack);
 
   const sortedRoster = [...roster].sort(
-    (a, b) => Number(a.number) - Number(b.number) || a.name.localeCompare(b.name),
+    comparePlayers,
   );
 
   function update(patch: Partial<Flags>) {
@@ -260,7 +261,7 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
       <option value="">{placeholder}</option>
       {sortedRoster.filter((p) => p.id !== exclude).map((p) => (
         <option key={p.id} value={p.id}>
-          #{p.number} {p.name}
+          {playerLabel(p)}
         </option>
       ))}
     </select>

@@ -1,3 +1,4 @@
+import { playerLabel } from "./types";
 // CSV generation for game and season exports.
 //
 // Uses v3's array-of-arrays approach (cleaner than string concatenation) but
@@ -40,10 +41,6 @@ function escapeCell(value: unknown): string {
 
 function rowsToCsv(rows: Row[]): string {
   return rows.map((row) => row.map(escapeCell).join(",")).join("\n");
-}
-
-function playerLabel(p: PlayerStats): string {
-  return `#${p.number} ${p.name}`;
 }
 
 // ---------- Shared sections ----------

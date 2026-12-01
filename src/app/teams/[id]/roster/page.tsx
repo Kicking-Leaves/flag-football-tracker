@@ -22,7 +22,7 @@ import {
 import type { Athlete, Player, School, Season } from "@/lib/types";
 import RosterImport from "@/components/roster/RosterImport";
 import AddFromSchool from "@/components/roster/AddFromSchool";
-import { DEFENSE_POSITIONS, OFFENSE_POSITIONS } from "@/lib/types";
+import { DEFENSE_POSITIONS, OFFENSE_POSITIONS, playerLabel, comparePlayers } from "@/lib/types";
 import { can, type TeamRole } from "@/lib/permissions";
 
 // ---------- helpers ----------
@@ -367,8 +367,7 @@ export default function RosterPage({
   const sortedPlayers = players
     .slice()
     .sort(
-      (a, b) =>
-        Number(a.number) - Number(b.number) || a.name.localeCompare(b.name),
+      comparePlayers,
     );
 
   const otherSeasons = allSeasons.filter((s) => s.id !== season?.id);
@@ -380,7 +379,7 @@ export default function RosterPage({
     return schoolEntries
       .filter((e) => e.athlete_id === p.athlete_id && e.team_id !== teamId)
       .filter((e) => (seen.has(e.team_id) ? false : (seen.add(e.team_id), true)))
-      .map((e) => `${e.team_name} #${e.number}`)
+      .map((e) => `${e.team_name}${e.number ? ` #${e.number}` : ""}`)
       .join(", ");
   }
 
@@ -589,7 +588,7 @@ export default function RosterPage({
                         className="min-w-0 flex-1"
                       >
                         <div className="font-semibold">
-                          #{p.number} {p.name}
+                          {playerLabel(p)}
                         </div>
                         <div className="text-xs text-gray-600">
                           {p.graduation_year

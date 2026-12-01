@@ -438,3 +438,18 @@ export interface RosterEntry {
   name: string;
   number: string;
 }
+
+/** "#12 Name", or just "Name" for a player without a number yet. */
+export function playerLabel(p: { number?: string | null; name: string }): string {
+  return p.number ? `#${p.number} ${p.name}` : p.name;
+}
+
+/** Roster order: by number, players without a number last, then by name. */
+export function comparePlayers(
+  a: { number?: string | null; name: string },
+  b: { number?: string | null; name: string },
+): number {
+  const na = a.number ? Number(a.number) : Infinity;
+  const nb = b.number ? Number(b.number) : Infinity;
+  return (na === nb ? 0 : na < nb ? -1 : 1) || a.name.localeCompare(b.name);
+}

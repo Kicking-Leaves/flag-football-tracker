@@ -175,3 +175,21 @@ describe("jamborees", () => {
     expect(GAME_TYPE_LABELS.jamboree).toBe("Jamboree");
   });
 });
+
+describe("players without a number", () => {
+  it("label is just the name", async () => {
+    const { playerLabel } = await import("../types");
+    expect(playerLabel({ number: "12", name: "Sara" })).toBe("#12 Sara");
+    expect(playerLabel({ number: "", name: "Abby" })).toBe("Abby");
+  });
+  it("sort after numbered players, then by name", async () => {
+    const { comparePlayers } = await import("../types");
+    const list = [
+      { number: "", name: "Nina" },
+      { number: "29", name: "Kaci" },
+      { number: "", name: "Abby" },
+      { number: "3", name: "June" },
+    ].sort(comparePlayers);
+    expect(list.map((p) => p.name)).toEqual(["June", "Kaci", "Abby", "Nina"]);
+  });
+});

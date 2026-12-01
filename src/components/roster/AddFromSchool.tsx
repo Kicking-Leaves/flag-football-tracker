@@ -102,7 +102,7 @@ export default function AddFromSchool({
             <option key={athlete.id} value={athlete.id}>
               {athlete.name}
               {athlete.graduation_year ? ` '${String(athlete.graduation_year).slice(2)}` : ""}
-              {latest ? ` — ${latest.team_name} #${latest.number}` : ""}
+              {latest ? ` — ${latest.team_name}${latest.number ? ` #${latest.number}` : ""}` : ""}
             </option>
           ))}
         </select>

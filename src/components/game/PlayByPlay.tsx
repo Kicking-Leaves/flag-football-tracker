@@ -1,5 +1,6 @@
 "use client";
 
+import { playerLabel } from "@/lib/types";
 import { useMemo, useState } from "react";
 import type { GameState, Play, Possession, TryPoints } from "@/lib/types";
 import { isMarker, replayTimeline } from "@/lib/game-engine";
@@ -61,7 +62,7 @@ export default function PlayByPlay({ state, teamName, opponentName, canEdit, onC
   const names = { team: teamName, opponent: opponentName };
   const sideName = (p?: Possession) => (p === "team" ? teamName : p === "opponent" ? opponentName : "");
   const players = state.playerStats ?? {};
-  const who = (id?: string | null) => (id && players[id] ? `#${players[id].number} ${players[id].name}` : "");
+  const who = (id?: string | null) => (id && players[id] ? playerLabel(players[id]) : "");
 
   async function commit(next: Play[]) {
     if (!onChange) return;
