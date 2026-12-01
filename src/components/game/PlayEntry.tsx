@@ -2,6 +2,7 @@
 
 import { playerLabel, comparePlayers } from "@/lib/types";
 import { useState } from "react";
+import { reachToConfirm, shortYards, type Reach } from "@/lib/line-to-gain";
 import type {
   FumbleResult,
   GameState,
@@ -114,6 +115,8 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
   const [flags, setFlags] = useState<Flags>(initialFlags(initial, isOffense));
   const [returnTD, setReturnTD] = useState(Boolean(initial?.interceptionReturnTD));
   const [returnSpot, setReturnSpot] = useState(initial?.returnSpot ?? 20);
+  /** A gain that reaches the line or the goal exactly, waiting for the scorer to confirm. */
+  const [confirmReach, setConfirmReach] = useState<Reach | null>(null);
   const [lastPasser, setLastPasser] = useState("");
   const [lastRusher, setLastRusher] = useState("");
 
@@ -188,13 +191,49 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
     setYards((y) => Math.max(-20, Math.min(60, y + delta)));
   }
 
-  function handleSubmit() {
+  /**
+   * A gain that reaches the goal line, or exactly reaches the line to gain,
+   * without Touchdown / 1st Down picked could be just short, so ask instead
+   * of assuming. "Short" spots the ball a yard back.
+   */
+  function reachNeedingConfirm(): Reach | null {
+    return reachToConfirm({
+      yards,
+      yardsToGo: state.yardsToGo,
+      lineOfScrimmage: state.lineOfScrimmage,
+      noSpot:
+        isPunt || isSack || flags.interception || flags.safety || flags.fumble === "lost" ||
+        (playType === "pass" && !flags.complete),
+      touchdownPicked: flags.touchdown,
+      // Editing a play already logged as a first down: that was confirmed then.
+      firstDownPicked: flags.firstDown || Boolean(initial?.firstDown),
+    });
+  }
+
+  // The question only stands while the play still qualifies (yards unchanged etc.).
+  const pendingReach = confirmReach && reachNeedingConfirm() === confirmReach ? confirmReach : null;
+
+  function handleSubmit(choice?: "reached" | "short") {
+    if (!choice) {
+      const reach = reachNeedingConfirm();
+      if (reach) {
+        setConfirmReach(reach);
+        return;
+      }
+    }
+    setConfirmReach(null);
     if (isPunt) {
       onSubmit({ possession: state.possession, playType: "punt", isPunt: true, yards: 0 });
       return;
     }
 
-    const playYards = isCoverageSack ? 0 : yards;
+    const playYards = isCoverageSack
+      ? 0
+      : choice === "short" && pendingReach
+        ? shortYards(pendingReach, yards, state.lineOfScrimmage)
+        : yards;
+    const confirmedTD = choice === "reached" && pendingReach === "touchdown";
+    const confirmedFirstDown = choice === "reached" && pendingReach === "firstDown";
     const fumble = canFumble ? flags.fumble : null;
     const autoFirstDown =
       !isCoverageSack && fumble !== "lost" && playYards >= state.yardsToGo && state.yardsToGo > 0;
@@ -205,8 +244,8 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
       playType,
       yards: playYards,
       complete,
-      firstDown: !isCoverageSack && fumble !== "lost" && (flags.firstDown || autoFirstDown),
-      touchdown: flags.touchdown && fumble !== "lost" && !isSack,
+      firstDown: !isCoverageSack && fumble !== "lost" && (flags.firstDown || autoFirstDown || confirmedFirstDown),
+      touchdown: (flags.touchdown || confirmedTD) && fumble !== "lost" && !isSack,
       interception: playType === "pass" && flags.interception,
       flagPull: !isOffense && !isCoverageSack && flags.flagPull,
       safety: isOffense && flags.safety,
@@ -502,13 +541,52 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
         </div>
       )}
 
+      {pendingReach && (
+        <div className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-5 shadow-xl">
+          <p className="text-lg font-bold text-amber-900">
+            {pendingReach === "touchdown" ? "Touchdown?" : "First down?"}
+          </p>
+          <p className="mt-1 text-sm text-amber-900">
+            {pendingReach === "touchdown"
+              ? `${yards} yards reaches the goal line.`
+              : `${yards} yards reaches the line to gain exactly.`}{" "}
+            Did the ball get there, or was it just short?
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => handleSubmit("reached")}
+              className="rounded-xl bg-green-600 py-3 font-bold text-white"
+            >
+              {pendingReach === "touchdown" ? "Touchdown" : "1st Down"}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSubmit("short")}
+              className="rounded-xl bg-gray-700 py-3 font-bold text-white"
+            >
+              Short ({shortYards(pendingReach, yards, state.lineOfScrimmage)} yds)
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => setConfirmReach(null)}
+            className="mt-2 w-full text-sm font-semibold text-amber-900 underline"
+          >
+            Back to the play
+          </button>
+        </div>
+      )}
+
+      {!pendingReach && (
       <button
         type="button"
-        onClick={handleSubmit}
+        onClick={() => handleSubmit()}
         className="w-full rounded-2xl bg-blue-600 py-5 text-xl font-bold text-white shadow-2xl"
       >
         {submitLabel ?? (isPunt ? "Record Punt" : isCoverageSack ? "Record Coverage Sack" : "Record Play")}
       </button>
+      )}
     </div>
   );
 }
