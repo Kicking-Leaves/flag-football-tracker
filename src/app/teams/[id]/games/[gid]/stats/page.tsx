@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { getGame, getMyTeamRole, getTeam } from "@/lib/db";
+import { getGame, getMyTeamRole, getPlayers, getTeam } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { generateGameCSV, generatePlayByPlayCSV } from "@/lib/csv";
 import StatsTable, {
@@ -40,7 +40,15 @@ export default async function GameStatsPage({
   if (game.team_id !== teamId) notFound();
 
   const gd = game.game_data;
-  const playerStats = Object.values(playerStatsWithDerived(gd));
+  // Names link to the player page when the id is a roster entry on this team
+  // (older games may use other ids).
+  const rosterIds = new Set((await getPlayers(supabase, teamId).catch(() => [])).map((p) => p.id));
+  const playerStats = Object.entries(playerStatsWithDerived(gd)).map(([pid, p]) => ({
+    ...p,
+    id: rosterIds.has(pid) ? pid : undefined,
+  }));
+  // Names link to the player page (roster entries on this team).
+  const playerHref = (pid: string) => `/teams/${teamId}/players/${pid}`;
   const sacks = gameSackStats(gd).team;
   const fumbles = gameFumbleStats(gd).team;
   const gameType = game.game_type ?? "regular";
@@ -181,22 +189,22 @@ export default async function GameStatsPage({
         <StatsTable
           title="Passing"
           headers={["Player", "CMP", "ATT", "YDS", "TD", "INT"]}
-          rows={passingRows(playerStats)}
+          rows={passingRows(playerStats, playerHref)}
         />
         <StatsTable
           title="Rushing"
           headers={["Player", "ATT", "YDS", "TD"]}
-          rows={rushingRows(playerStats)}
+          rows={rushingRows(playerStats, playerHref)}
         />
         <StatsTable
           title="Receiving"
           headers={["Player", "REC", "YDS", "TD"]}
-          rows={receivingRows(playerStats)}
+          rows={receivingRows(playerStats, playerHref)}
         />
         <StatsTable
           title="Defense"
           headers={["Player", "Tackles", "TFL", "Sacks", "INT", "PD", "FR"]}
-          rows={defenseRows(playerStats)}
+          rows={defenseRows(playerStats, playerHref)}
         />
 
         {canExport && (

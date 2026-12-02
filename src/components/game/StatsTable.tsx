@@ -1,10 +1,27 @@
+import type { ReactNode } from "react";
+import Link from "next/link";
 import { playerLabel } from "@/lib/types";
 import type { PlayerStats } from "@/lib/types";
+
+type Cell = string | number | ReactNode;
 
 interface StatsTableProps {
   title: string;
   headers: string[];
-  rows: (string | number)[][];
+  rows: Cell[][];
+}
+
+/** A player's stats with their roster id, so names can link to the player page. */
+export type PlayerStatsWithId = PlayerStats & { id?: string };
+
+/** The name cell: a link to the player page when we know where it is. */
+function nameCell(p: PlayerStatsWithId, href?: (id: string) => string): Cell {
+  if (!href || !p.id) return playerLabel(p);
+  return (
+    <Link href={href(p.id)} className="text-blue-700 underline decoration-blue-200 underline-offset-2">
+      {playerLabel(p)}
+    </Link>
+  );
 }
 
 export default function StatsTable({ title, headers, rows }: StatsTableProps) {
@@ -43,12 +60,13 @@ export default function StatsTable({ title, headers, rows }: StatsTableProps) {
 // ---------- Convenience row builders ----------
 
 export function passingRows(
-  players: PlayerStats[],
-): (string | number)[][] {
+  players: PlayerStatsWithId[],
+  href?: (id: string) => string,
+): Cell[][] {
   return players
     .filter((p) => p.offense.passAttempts > 0)
     .map((p) => [
-      playerLabel(p),
+      nameCell(p, href),
       p.offense.completions,
       p.offense.passAttempts,
       p.offense.passingYards,
@@ -58,12 +76,13 @@ export function passingRows(
 }
 
 export function rushingRows(
-  players: PlayerStats[],
-): (string | number)[][] {
+  players: PlayerStatsWithId[],
+  href?: (id: string) => string,
+): Cell[][] {
   return players
     .filter((p) => p.offense.rushAttempts > 0)
     .map((p) => [
-      playerLabel(p),
+      nameCell(p, href),
       p.offense.rushAttempts,
       p.offense.rushingYards,
       p.offense.touchdowns,
@@ -71,12 +90,13 @@ export function rushingRows(
 }
 
 export function receivingRows(
-  players: PlayerStats[],
-): (string | number)[][] {
+  players: PlayerStatsWithId[],
+  href?: (id: string) => string,
+): Cell[][] {
   return players
     .filter((p) => p.offense.receptions > 0)
     .map((p) => [
-      playerLabel(p),
+      nameCell(p, href),
       p.offense.receptions,
       p.offense.receivingYards,
       p.offense.touchdowns,
@@ -84,8 +104,9 @@ export function receivingRows(
 }
 
 export function defenseRows(
-  players: PlayerStats[],
-): (string | number)[][] {
+  players: PlayerStatsWithId[],
+  href?: (id: string) => string,
+): Cell[][] {
   return players
     .filter(
       (p) =>
@@ -97,7 +118,7 @@ export function defenseRows(
         (p.defense.fumbleRecoveries ?? 0) > 0,
     )
     .map((p) => [
-      playerLabel(p),
+      nameCell(p, href),
       p.defense.flagPulls,
       p.defense.tacklesForLoss,
       p.defense.sacks ?? 0,

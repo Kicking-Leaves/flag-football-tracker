@@ -235,7 +235,7 @@ export default function RosterPage({
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
     if (!season) return;
-    if (!addForm.name.trim() || !addForm.number.trim()) return;
+    if (!addForm.name.trim()) return;
     const grad = parseGradYear(addForm.graduation_year);
     if (grad === "invalid") {
       setError("Graduation year must be a 4-digit year.");
@@ -297,8 +297,8 @@ export default function RosterPage({
   async function handleSaveEdit(e: React.FormEvent) {
     e.preventDefault();
     if (!editingId) return;
-    if (!editForm.name.trim() || !editForm.number.trim()) {
-      setEditError("Name and number are required.");
+    if (!editForm.name.trim()) {
+      setEditError("Name is required.");
       return;
     }
     const grad = parseGradYear(editForm.graduation_year);
@@ -495,8 +495,7 @@ export default function RosterPage({
             type="submit"
             disabled={
               !season ||
-              !addForm.name.trim() ||
-              !addForm.number.trim()
+              !addForm.name.trim()
             }
             className="mt-3 w-full rounded-xl bg-gradient-to-r from-green-500 to-green-600 py-4 font-bold text-white shadow disabled:opacity-50"
           >
@@ -563,9 +562,7 @@ export default function RosterPage({
                         </button>
                         <button
                           type="submit"
-                          disabled={
-                            !editForm.name.trim() || !editForm.number.trim()
-                          }
+                          disabled={!editForm.name.trim()}
                           className="rounded-lg bg-green-600 py-4 font-bold text-white disabled:opacity-50"
                         >
                           Save
@@ -587,8 +584,8 @@ export default function RosterPage({
                         href={`/teams/${teamId}/players/${p.id}`}
                         className="min-w-0 flex-1"
                       >
-                        <div className="font-semibold">
-                          {playerLabel(p)}
+                        <div className="font-semibold text-blue-800">
+                          {playerLabel(p)} <span aria-hidden className="text-gray-400">›</span>
                         </div>
                         <div className="text-xs text-gray-600">
                           {p.graduation_year

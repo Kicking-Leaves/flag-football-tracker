@@ -9,8 +9,11 @@ import {
   getSeasons,
   getTeam,
   getTeamOverlayToken,
+  getMyPlayerLinks,
+  getPlayers,
+  getTeamPlayerLinks,
 } from "@/lib/db";
-import { EXHIBITION_TYPES, GAME_TYPE_LABELS, type GameType, type Season } from "@/lib/types";
+import { EXHIBITION_TYPES, GAME_TYPE_LABELS, comparePlayers, playerLabel, type GameType, type Season } from "@/lib/types";
 import { ROLE_LABELS, can } from "@/lib/permissions";
 import { getTeamFilmInbox } from "@/lib/film/db";
 import FilmInboxCard from "./FilmInboxCard";
@@ -19,6 +22,7 @@ import LeaveTeamButton from "./LeaveTeamButton";
 import NewSeasonForm from "./NewSeasonForm";
 import SeasonRowActions from "./SeasonRowActions";
 import SchoolPicker from "./SchoolPicker";
+import MyPlayersCard, { type MyPlayerLinkView } from "./MyPlayersCard";
 
 export const dynamic = "force-dynamic";
 
@@ -69,6 +73,31 @@ export default async function TeamDashboardPage({
     }),
   );
 
+  // "My players": your links, this season's roster to pick from, and (for
+  // admins and coaches) how many requests are waiting.
+  const [myLinks, teamPlayers, teamLinks] = await Promise.all([
+    getMyPlayerLinks(supabase, id, user.id).catch(() => []),
+    getPlayers(supabase, id),
+    can(role, "manageMembers") ? getTeamPlayerLinks(supabase, id).catch(() => []) : Promise.resolve([]),
+  ]);
+  const playerById = new Map(teamPlayers.map((p) => [p.id, p]));
+  const myLinkViews: MyPlayerLinkView[] = myLinks
+    .filter((l) => playerById.has(l.player_id))
+    .map((l) => ({
+      id: l.id,
+      playerId: l.player_id,
+      label: playerLabel(playerById.get(l.player_id)!),
+      relation: l.relation,
+      pending: l.status === "pending",
+    }));
+  const activeSeason = seasons.find((s) => s.is_active) ?? seasons[0] ?? null;
+  const pickRoster = teamPlayers
+    .filter((p) => p.active && (!activeSeason || p.season_id === activeSeason.id))
+    .sort(comparePlayers)
+    .map((p) => ({ id: p.id, label: playerLabel(p) }));
+  const showMyPlayers = role === "parent" || role === "player" || myLinkViews.length > 0;
+  const pendingLinkRequests = teamLinks.filter((l) => l.status === "pending").length;
+
   // Detect any legacy games (no season_id) so the user knows about them.
   const allGames = await getGames(supabase, id);
   const legacyGames = allGames.filter((g) => !g.season_id);
@@ -94,6 +123,27 @@ export default async function TeamDashboardPage({
             </Link>
           )}
         </div>
+
+        {showMyPlayers && (
+          <MyPlayersCard
+            teamId={id}
+            userId={user.id}
+            isPlayer={role === "player"}
+            isStaff={can(role, "manageMembers")}
+            links={myLinkViews}
+            roster={pickRoster}
+          />
+        )}
+
+        {pendingLinkRequests > 0 && (
+          <Link
+            href={`/teams/${id}/members#player-links`}
+            className="mb-6 block rounded-2xl bg-amber-100 p-4 font-bold text-amber-900 shadow"
+          >
+            {pendingLinkRequests} {pendingLinkRequests === 1 ? "parent or player is" : "parents or players are"} waiting
+            for you to approve their player link →
+          </Link>
+        )}
 
         {filmInbox && <FilmInboxCard teamId={id} inbox={filmInbox} />}
 

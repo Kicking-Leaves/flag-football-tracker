@@ -44,6 +44,10 @@ interface Props {
   canSync: boolean;
   /** Admin/Coach/Stat Keeper: make custom clips. */
   canClip: boolean;
+  /** Open on this logged play (from a player page link). */
+  initialPlayId?: number | null;
+  /** Start with the player filter set to this roster id. */
+  initialPlayer?: string | null;
 }
 
 type Filter = "all" | "td" | "turnover" | "penalty" | "clips";
@@ -97,7 +101,23 @@ export default function FilmReview(props: Props) {
   const names = useMemo(() => ({ team: teamName, opponent: opponentName }), [teamName, opponentName]);
 
   const [cameras, setCameras] = useState(props.cameras);
-  const [cameraId, setCameraId] = useState(props.cameras[0].id);
+  // A link to one play opens it on the first camera that recorded it.
+  const [opening] = useState(() => {
+    const entry = props.initialPlayId != null ? plays.find((e) => e.id === props.initialPlayId) : undefined;
+    if (!entry) return null;
+    const item = buildPlayItems(plays, props.initialClips, props.initialWindow.preRollS, props.initialWindow.postRollS).find(
+      (p) => p.id === entry.id,
+    );
+    if (!item) return null;
+    for (const c of props.cameras) {
+      const b = cameraBaseMs(c, plays);
+      if (b !== null && onCamera(c, b, item.startAt, item.endAt)) {
+        return { key: item.key, cameraId: c.id, seconds: videoSecondsAt(c, b, item.startAt) };
+      }
+    }
+    return { key: item.key, cameraId: null, seconds: null };
+  });
+  const [cameraId, setCameraId] = useState(opening?.cameraId ?? props.cameras[0].id);
   const camera = cameras.find((c) => c.id === cameraId) ?? cameras[0];
   const bases = useMemo(() => new Map(cameras.map((c) => [c.id, cameraBaseMs(c, plays)])), [cameras, plays]);
   const base = bases.get(camera.id) ?? null;
@@ -121,7 +141,7 @@ export default function FilmReview(props: Props) {
   const [filter, setFilter] = useState<Filter>("all");
   const [half, setHalf] = useState<"all" | "1" | "2" | "OT">("all");
   const [side, setSide] = useState<"all" | "team" | "opponent">("all");
-  const [player, setPlayer] = useState("");
+  const [player, setPlayer] = useState(props.initialPlayer ?? "");
   const [playType, setPlayType] = useState<"all" | "pass" | "run">("all");
   const [down, setDown] = useState<"all" | "1" | "2" | "3" | "4">("all");
   const visible: FilmItem[] = useMemo(() => {
@@ -149,8 +169,10 @@ export default function FilmReview(props: Props) {
   // ----- Player -----
   const videoRef = useRef<HTMLVideoElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const pendingSeek = useRef<{ seconds: number; play: boolean } | null>(null);
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const pendingSeek = useRef<{ seconds: number; play: boolean } | null>(
+    opening?.seconds != null ? { seconds: opening.seconds, play: true } : null,
+  );
+  const [selectedKey, setSelectedKey] = useState<string | null>(opening?.key ?? null);
   const selected =
     playItems.find((p) => p.key === selectedKey) ?? clipItems.find((c) => c.key === selectedKey) ?? null;
   const [wholeGame, setWholeGame] = useState(false);
@@ -160,7 +182,9 @@ export default function FilmReview(props: Props) {
   // One choice for both the on-screen scoreboard and downloads.
   const [bugPosition, setBugPosition] = useState<ScorebugPosition>("bottom-left");
   const [time, setTime] = useState(0);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(
+    opening && opening.seconds == null ? "No camera recorded this play." : null,
+  );
 
   const wall = base === null ? null : wallAtVideo(camera, base, time);
   const bug = wall === null ? null : scorebugAt(timeline, wall);

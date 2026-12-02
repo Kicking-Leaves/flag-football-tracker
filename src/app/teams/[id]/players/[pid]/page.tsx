@@ -10,8 +10,10 @@ import {
   getSchool,
   getSeasons,
   getTeam,
+  getMyPlayerLinks,
   type RosterEntryWithTeam,
 } from "@/lib/db";
+import { playerPlays } from "@/lib/player-plays";
 import type { Game, PlayerStats, Season } from "@/lib/types";
 import { GAME_TYPE_LABELS, countsForSeason } from "@/lib/types";
 import { makeEmptyPlayerStats } from "@/lib/game-engine";
@@ -48,12 +50,29 @@ function addStats(into: PlayerStats, from: PlayerStats): void {
 }
 
 /**
- * Walk every completed non-scrimmage game and accumulate stats for any
- * playerStats entry whose name+number matches. Returns the aggregated PlayerStats and the
+ * This player's stat line in a game: by roster id (this entry, or the same
+ * athlete's entries in other seasons), else by name and number for games
+ * logged before roster ids.
+ */
+function lineFor(
+  stats: Record<string, PlayerStats> | undefined,
+  ids: Set<string>,
+  name: string,
+  number: string,
+): PlayerStats | undefined {
+  if (!stats) return undefined;
+  for (const [id, ps] of Object.entries(stats)) if (ids.has(id)) return ps;
+  return Object.entries(stats).find(([, ps]) => ps.name === name && ps.number === number)?.[1];
+}
+
+/**
+ * Walk every completed game that counts toward the season and accumulate this
+ * player's stats (see lineFor). Returns the aggregated PlayerStats and the
  * matching games (for per-season breakdowns).
  */
 function aggregateCareer(
   games: Game[],
+  ids: Set<string>,
   name: string,
   number: string,
 ): { total: PlayerStats; matchedGames: Game[] } {
@@ -64,9 +83,7 @@ function aggregateCareer(
     if (g.status !== "completed" || !countsForSeason(g)) continue;
     const gd = g.game_data;
     if (!gd?.playerStats) continue;
-    const match = Object.values(playerStatsWithDerived(gd)).find(
-      (ps) => ps.name === name && ps.number === number,
-    );
+    const match = lineFor(playerStatsWithDerived(gd), ids, name, number);
     if (!match) continue;
     matchedGames.push(g);
     total.offense.passAttempts += match.offense.passAttempts ?? 0;
@@ -125,9 +142,16 @@ export default async function PlayerStatsPage({
     player.number,
   );
 
-  // Career stats (across every season on this team, matched by name+number).
+  // Same athlete on the school's teams (e.g. JV and Varsity, other seasons).
+  const athleteEntries: RosterEntryWithTeam[] = player.athlete_id
+    ? await getRosterEntriesForAthletes(supabase, [player.athlete_id])
+    : [];
+  // Career stats across every season on this team: this roster entry and the
+  // same athlete's entries in other seasons, so a new number doesn't split it.
+  const careerIds = new Set([player.id, ...athleteEntries.filter((e) => e.team_id === teamId).map((e) => e.id)]);
   const { total: careerTotal, matchedGames } = aggregateCareer(
     allGames,
+    careerIds,
     player.name,
     player.number,
   );
@@ -152,9 +176,7 @@ export default async function PlayerStatsPage({
     }
     const bucket = seasonBuckets.get(key)!;
     bucket.games.push(g);
-    const ps = Object.values(g.game_data?.playerStats ?? {}).find(
-      (p) => p.name === player.name && p.number === player.number,
-    );
+    const ps = lineFor(g.game_data?.playerStats, careerIds, player.name, player.number);
     if (!ps) continue;
     bucket.total.offense.passAttempts += ps.offense.passAttempts ?? 0;
     bucket.total.offense.completions += ps.offense.completions ?? 0;
@@ -185,9 +207,6 @@ export default async function PlayerStatsPage({
 
   // Same athlete on the school's other teams (e.g. JV and Varsity): per-entry
   // stats plus a combined total. Attribution is by roster-entry id, exact.
-  const athleteEntries: RosterEntryWithTeam[] = player.athlete_id
-    ? await getRosterEntriesForAthletes(supabase, [player.athlete_id])
-    : [];
   const onOtherTeams = athleteEntries.some((e) => e.team_id !== teamId);
   const school =
     onOtherTeams && team.school_id ? await getSchool(supabase, team.school_id) : null;
@@ -219,6 +238,21 @@ export default async function PlayerStatsPage({
   }
   const schoolGames = schoolRows.reduce((n, r) => n + r.games, 0);
 
+  // Plays this player was in, newest game first, with film links where the
+  // game has film ready to watch.
+  const seasonGames = (playerSeason ? allGames.filter((g) => g.season_id === playerSeason.id) : allGames)
+    .filter((g) => g.status !== "scheduled")
+    .sort((a, b) => Date.parse(b.game_date) - Date.parse(a.game_date) || Date.parse(b.created_at ?? "") - Date.parse(a.created_at ?? ""));
+  const [{ data: filmRows }, myLinks] = await Promise.all([
+    supabase.from("rr_film_cameras").select("game_id").eq("team_id", teamId).eq("status", "ready"),
+    getMyPlayerLinks(supabase, teamId, user.id).catch(() => []),
+  ]);
+  const gamesWithFilm = new Set((filmRows ?? []).map((r: { game_id: string }) => r.game_id));
+  const playsByGame = seasonGames
+    .map((game) => ({ game, plays: playerPlays(game.game_data, player.id), film: gamesWithFilm.has(game.id) }))
+    .filter((g) => g.plays.length > 0);
+  const myLink = myLinks.find((l) => l.player_id === player.id && l.status === "approved") ?? null;
+
   const rosterBackHref = playerSeason
     ? `/teams/${teamId}/roster?season=${playerSeason.id}`
     : `/teams/${teamId}/roster`;
@@ -242,6 +276,11 @@ export default async function PlayerStatsPage({
             )}
             <h1 className="text-3xl font-bold">{player.name}</h1>
           </div>
+          {myLink && (
+            <span className="mt-2 inline-block rounded-full bg-yellow-300 px-3 py-1 text-xs font-bold uppercase text-gray-900">
+              {myLink.relation === "self" ? "You" : "Your player"}
+            </span>
+          )}
           <div className="mt-2 space-y-1 text-sm text-blue-100">
             <p>
               {team.name}
@@ -441,6 +480,76 @@ export default async function PlayerStatsPage({
                   </Link>
                 );
               })}
+            </div>
+          )}
+        </section>
+
+        {/* Every play this player was in, with film links */}
+        <section id="plays" className="mt-6 rounded-2xl bg-white p-6 shadow-xl">
+          <h2 className="mb-1 text-xl font-bold text-gray-800">Plays</h2>
+          <p className="mb-4 text-sm text-gray-500">
+            Every play {player.name} was in{playerSeason ? ` in ${playerSeason.displayName}` : ""}.
+            {gamesWithFilm.size > 0 && " Tap Watch to see it on film."}
+          </p>
+          {playsByGame.length === 0 ? (
+            <p className="text-sm text-gray-500">No plays logged yet.</p>
+          ) : (
+            <div className="space-y-3">
+              {playsByGame.map(({ game, plays, film }, i) => (
+                <details key={game.id} open={i === 0} className="rounded-xl border border-gray-100 bg-gray-50">
+                  <summary className="flex cursor-pointer items-center justify-between gap-3 p-4">
+                    <span className="min-w-0">
+                      <span className="block text-xs text-gray-500">
+                        {new Date(game.game_date).toLocaleDateString()}
+                        {game.game_type && game.game_type !== "regular" ? ` · ${GAME_TYPE_LABELS[game.game_type]}` : ""}
+                      </span>
+                      <span className="block font-bold text-gray-800">vs {game.opponent_name}</span>
+                    </span>
+                    <span className="shrink-0 text-sm text-gray-600">
+                      {plays.length} {plays.length === 1 ? "play" : "plays"}
+                    </span>
+                  </summary>
+                  <div className="border-t border-gray-100 px-4 pb-4 pt-2">
+                    <div className="mb-2 flex flex-wrap gap-2 text-sm">
+                      <Link
+                        href={`/teams/${teamId}/games/${game.id}/stats`}
+                        className="rounded-lg bg-white px-3 py-1.5 font-semibold text-blue-700 shadow-sm"
+                      >
+                        Game stats
+                      </Link>
+                      {film && (
+                        <Link
+                          href={`/teams/${teamId}/games/${game.id}/film/watch?player=${player.id}`}
+                          className="rounded-lg bg-gray-900 px-3 py-1.5 font-semibold text-white"
+                        >
+                          ▶ All {plays.length} on film
+                        </Link>
+                      )}
+                    </div>
+                    <ol className="space-y-1.5">
+                      {plays.map((p) => (
+                        <li key={p.id} className="flex items-center gap-3 rounded-lg bg-white p-3 shadow-sm">
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs text-gray-500">{p.label}</p>
+                            <p className={`text-sm font-semibold ${p.touchdown ? "text-amber-700" : "text-gray-800"}`}>
+                              {p.roles.join(", ")}
+                            </p>
+                            <p className="text-xs text-gray-600">{p.description}</p>
+                          </div>
+                          {film && p.timed && (
+                            <Link
+                              href={`/teams/${teamId}/games/${game.id}/film/watch?play=${p.id}&player=${player.id}`}
+                              className="shrink-0 rounded-lg bg-gray-900 px-3 py-2 text-sm font-bold text-white"
+                            >
+                              ▶ Watch
+                            </Link>
+                          )}
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                </details>
+              ))}
             </div>
           )}
         </section>
