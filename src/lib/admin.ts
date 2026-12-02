@@ -91,3 +91,48 @@ export async function removeFromTeam(supabase: SupabaseClient, userId: string, t
   const { error } = await supabase.rpc("rr_admin_remove_from_team", { p_user: userId, p_team: teamId });
   if (error) throw error;
 }
+
+export interface AdminRosterPlayer {
+  team_id: string;
+  player_id: string;
+  name: string;
+  number: string | null;
+}
+
+export interface AdminPlayerLink {
+  id: string;
+  user_id: string;
+  team_id: string;
+  player_id: string;
+  relation: "parent" | "self";
+  status: "pending" | "approved";
+}
+
+/** Each team's current roster (active season), for linking accounts to players. */
+export async function getAdminTeamRosters(supabase: SupabaseClient): Promise<AdminRosterPlayer[]> {
+  const { data, error } = await supabase.rpc("rr_admin_team_rosters");
+  if (error) throw error;
+  return (data ?? []) as AdminRosterPlayer[];
+}
+
+export async function getAdminPlayerLinks(supabase: SupabaseClient): Promise<AdminPlayerLink[]> {
+  const { data, error } = await supabase.rpc("rr_admin_player_links");
+  if (error) throw error;
+  return (data ?? []) as AdminPlayerLink[];
+}
+
+/** Link an account to a player (approved), or approve its pending request. */
+export async function adminLinkPlayer(
+  supabase: SupabaseClient,
+  userId: string,
+  playerId: string,
+  relation: "parent" | "self",
+) {
+  const { error } = await supabase.rpc("rr_admin_link_player", { p_user: userId, p_player: playerId, p_relation: relation });
+  if (error) throw error;
+}
+
+export async function adminUnlinkPlayer(supabase: SupabaseClient, linkId: string) {
+  const { error } = await supabase.rpc("rr_admin_unlink_player", { p_link: linkId });
+  if (error) throw error;
+}

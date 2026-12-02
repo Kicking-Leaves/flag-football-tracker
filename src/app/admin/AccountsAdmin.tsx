@@ -5,12 +5,16 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
   ACCOUNT_STATUS_LABELS,
+  adminLinkPlayer,
+  adminUnlinkPlayer,
   removeFromTeam,
   setAccountStatus,
   setSiteAdmin,
   setTeamRole,
   type AccountStatus,
   type AdminAccount,
+  type AdminPlayerLink,
+  type AdminRosterPlayer,
   type AdminTeam,
 } from "@/lib/admin";
 import { ROLE_LABELS, TEAM_ROLES, type TeamRole } from "@/lib/permissions";
@@ -29,11 +33,16 @@ function fmt(ts: string | null): string {
 export default function AccountsAdmin({
   accounts,
   teams,
+  rosters,
+  playerLinks,
   currentUserId,
   initialStatus,
 }: {
   accounts: AdminAccount[];
   teams: AdminTeam[];
+  /** Each team's current roster, for linking parents and players. */
+  rosters: AdminRosterPlayer[];
+  playerLinks: AdminPlayerLink[];
   currentUserId: string;
   initialStatus?: AccountStatus;
 }) {
@@ -153,7 +162,13 @@ export default function AccountsAdmin({
               </span>
             </button>
             {open === a.user_id && (
-              <AccountDetail account={a} teams={teams} isSelf={a.user_id === currentUserId} />
+              <AccountDetail
+                account={a}
+                teams={teams}
+                rosters={rosters}
+                links={playerLinks.filter((l) => l.user_id === a.user_id)}
+                isSelf={a.user_id === currentUserId}
+              />
             )}
           </li>
         ))}
@@ -162,7 +177,20 @@ export default function AccountsAdmin({
   );
 }
 
-function AccountDetail({ account: a, teams, isSelf }: { account: AdminAccount; teams: AdminTeam[]; isSelf: boolean }) {
+function AccountDetail({
+  account: a,
+  teams,
+  rosters,
+  links,
+  isSelf,
+}: {
+  account: AdminAccount;
+  teams: AdminTeam[];
+  rosters: AdminRosterPlayer[];
+  /** This account's player links. */
+  links: AdminPlayerLink[];
+  isSelf: boolean;
+}) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const [busy, setBusy] = useState(false);
@@ -267,35 +295,50 @@ function AccountDetail({ account: a, teams, isSelf }: { account: AdminAccount; t
         {a.teams.length === 0 && <p className="mb-2 text-gray-500">Not on any team.</p>}
         <ul className="space-y-2">
           {a.teams.map((t) => (
-            <li key={t.team_id} className="flex flex-wrap items-center gap-2 rounded-lg bg-gray-50 p-2">
-              <span className="min-w-0 flex-1 font-semibold">{t.team_name}</span>
-              <select
-                value={t.role}
-                disabled={busy}
-                onChange={(e) =>
-                  run(`Role changed to ${ROLE_LABELS[e.target.value as TeamRole]}.`, () =>
-                    setTeamRole(supabase, a.user_id, t.team_id, e.target.value as TeamRole),
-                  )
+            <li key={t.team_id} className="rounded-lg bg-gray-50 p-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="min-w-0 flex-1 font-semibold">{t.team_name}</span>
+                <select
+                  value={t.role}
+                  disabled={busy}
+                  onChange={(e) =>
+                    run(`Role changed to ${ROLE_LABELS[e.target.value as TeamRole]}.`, () =>
+                      setTeamRole(supabase, a.user_id, t.team_id, e.target.value as TeamRole),
+                    )
+                  }
+                  className="rounded-lg border border-gray-300 px-2 py-1"
+                >
+                  {TEAM_ROLES.map((r) => (
+                    <option key={r} value={r}>
+                      {ROLE_LABELS[r]}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    if (!confirm(`Remove ${a.email} from ${t.team_name}?`)) return;
+                    void run("Removed from team.", () => removeFromTeam(supabase, a.user_id, t.team_id));
+                  }}
+                  className="rounded-lg bg-red-50 px-2 py-1 text-xs font-bold text-red-700"
+                >
+                  Remove
+                </button>
+              </div>
+              <TeamPlayerLinks
+                role={t.role}
+                roster={rosters.filter((p) => p.team_id === t.team_id)}
+                links={links.filter((l) => l.team_id === t.team_id)}
+                busy={busy}
+                onLink={(playerId, relation, label) =>
+                  run(`Linked to ${label}.`, () => adminLinkPlayer(supabase, a.user_id, playerId, relation))
                 }
-                className="rounded-lg border border-gray-300 px-2 py-1"
-              >
-                {TEAM_ROLES.map((r) => (
-                  <option key={r} value={r}>
-                    {ROLE_LABELS[r]}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  if (!confirm(`Remove ${a.email} from ${t.team_name}?`)) return;
-                  void run("Removed from team.", () => removeFromTeam(supabase, a.user_id, t.team_id));
+                onUnlink={(linkId, label) => {
+                  if (!confirm(`Unlink ${label} from ${a.email}?`)) return;
+                  void run(`Unlinked ${label}.`, () => adminUnlinkPlayer(supabase, linkId));
                 }}
-                className="rounded-lg bg-red-50 px-2 py-1 text-xs font-bold text-red-700"
-              >
-                Remove
-              </button>
+              />
             </li>
           ))}
         </ul>
@@ -338,6 +381,116 @@ function AccountDetail({ account: a, teams, isSelf }: { account: AdminAccount; t
 
       {message && <p className="text-green-700">{message}</p>}
       {error && <p className="text-red-600">{error}</p>}
+    </div>
+  );
+}
+
+function playerLabel(p: AdminRosterPlayer): string {
+  return p.number == null ? p.name : `#${p.number} ${p.name}`;
+}
+
+/**
+ * The account's linked players on one team (their "My player" shortcuts),
+ * with a picker to link more. Links made here are approved right away, and a
+ * pending request from the account can be approved in place.
+ */
+function TeamPlayerLinks({
+  role,
+  roster,
+  links,
+  busy,
+  onLink,
+  onUnlink,
+}: {
+  role: TeamRole;
+  roster: AdminRosterPlayer[];
+  links: AdminPlayerLink[];
+  busy: boolean;
+  onLink: (playerId: string, relation: "parent" | "self", label: string) => void;
+  onUnlink: (linkId: string, label: string) => void;
+}) {
+  const [playerId, setPlayerId] = useState("");
+  const byId = new Map(roster.map((p) => [p.player_id, p]));
+  const linked = new Set(links.map((l) => l.player_id));
+  const options = roster.filter((p) => !linked.has(p.player_id));
+  // Players link themselves; everyone else (parents, and coaches who are also
+  // parents) links their child.
+  const relation = role === "player" ? "self" : "parent";
+  const nameOf = (id: string) => {
+    const p = byId.get(id);
+    return p ? playerLabel(p) : "a past season's player";
+  };
+
+  if (links.length === 0 && roster.length === 0) {
+    return <p className="mt-2 text-xs text-gray-500">No players on this team&apos;s current roster to link.</p>;
+  }
+
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2">
+      <span className="text-xs font-bold uppercase tracking-wide text-gray-500">
+        {relation === "self" ? "Is player" : "Parent of"}
+      </span>
+      {links.map((l) => (
+        <span
+          key={l.id}
+          className={`flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${
+            l.status === "pending" ? "bg-amber-100 text-amber-800" : "bg-blue-100 text-blue-800"
+          }`}
+        >
+          {nameOf(l.player_id)}
+          {l.relation !== relation && <span className="font-normal">({l.relation === "self" ? "self" : "parent"})</span>}
+          {l.status === "pending" && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onLink(l.player_id, l.relation, nameOf(l.player_id))}
+              className="ml-1 rounded-full bg-green-600 px-2 text-white"
+            >
+              Approve
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onUnlink(l.id, nameOf(l.player_id))}
+            aria-label={`Unlink ${nameOf(l.player_id)}`}
+            className="ml-1 text-gray-500 hover:text-red-600"
+          >
+            ✕
+          </button>
+        </span>
+      ))}
+      {links.length === 0 && <span className="text-xs text-gray-500">No one yet</span>}
+      {options.length > 0 && (
+        <>
+          <select
+            value={playerId}
+            onChange={(e) => setPlayerId(e.target.value)}
+            aria-label="Link a player"
+            className="rounded-lg border border-gray-300 px-2 py-1 text-xs"
+          >
+            <option value="">Link a player…</option>
+            {options.map((p) => (
+              <option key={p.player_id} value={p.player_id}>
+                {playerLabel(p)}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            disabled={busy || !playerId}
+            onClick={() => {
+              const p = byId.get(playerId);
+              if (!p) return;
+              onLink(p.player_id, relation, playerLabel(p));
+              setPlayerId("");
+            }}
+            className="rounded-lg bg-blue-600 px-3 py-1 text-xs font-bold text-white disabled:opacity-50"
+          >
+            Link
+          </button>
+        </>
+      )}
     </div>
   );
 }
