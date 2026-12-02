@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { startGame } from "@/lib/db";
+import { markPregame, startGame } from "@/lib/db";
 import { makeInitialGameState } from "@/lib/game-engine";
 import { GAME_TYPE_LABELS, type GameType, type Player, type Possession, playerLabel, comparePlayers } from "@/lib/types";
 
@@ -41,6 +41,12 @@ export default function StartGame({
   const [showRoster, setShowRoster] = useState(false);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Opening the game puts it on the stream scoreboard as PREGAME, so the
+  // scoreboard is up before the toss. Best effort: scoring works without it.
+  useEffect(() => {
+    markPregame(createClient(), gameId).catch(() => {});
+  }, [gameId]);
 
   function toggle(id: string) {
     setSelected((prev) => {
@@ -79,7 +85,7 @@ export default function StartGame({
             {new Date(gameDate).toLocaleDateString()} · {GAME_TYPE_LABELS[gameType]}
           </p>
           <h1 className="mt-1 text-3xl font-bold">vs {opponentName}</h1>
-          <p className="mt-1 text-blue-100">Not started yet</p>
+          <p className="mt-1 text-blue-100">Not started yet · on the stream scoreboard as PREGAME</p>
         </div>
 
         <section className="mt-4 rounded-2xl bg-white p-6 shadow-xl">
