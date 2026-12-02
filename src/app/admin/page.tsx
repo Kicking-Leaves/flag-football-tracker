@@ -46,7 +46,7 @@ export default async function AdminPage({
               href="/admin/feedback"
               className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow"
             >
-              Feedback{newFeedback ? ` (${newFeedback} new)` : ""}
+              Feedback inbox{newFeedback ? ` (${newFeedback} new)` : ""}
             </Link>
             <Link
               href="/admin/audit"

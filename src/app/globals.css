@@ -16,7 +16,9 @@
 }
 
 body {
-  background: var(--background);
+  /* The pages' background, so the top bar (outside each page's <main>) sits
+     on the same color. The stream overlay forces its own to transparent. */
+  @apply bg-gradient-to-br from-blue-50 via-green-50 to-blue-50;
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
