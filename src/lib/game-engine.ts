@@ -423,11 +423,14 @@ export function addPlay(state: GameState, input: PlayData): GameState {
   } else {
     g.down++;
     if (g.down > 4) {
+      // Turnover on downs: the other team takes over where the ball is,
+      // measured from their own goal line.
       const wasScoringTeam = g.possession === "team";
       g.possession = flipPossession(g.possession);
       g.down = 1;
-      g.firstDownTarget = getFirstDownTargetLine(newLOS, null);
-      g.yardsToGo = calculateYardsToFirstDown(newLOS, g.firstDownTarget);
+      g.lineOfScrimmage = Math.max(FIELD_MIN, Math.min(FIELD_MAX, FIELD_MAX - newLOS));
+      g.firstDownTarget = getFirstDownTargetLine(g.lineOfScrimmage, null);
+      g.yardsToGo = calculateYardsToFirstDown(g.lineOfScrimmage, g.firstDownTarget);
       if (!wasScoringTeam) {
         g.stats.defense.turnoversOnDowns = (g.stats.defense.turnoversOnDowns || 0) + 1;
       }

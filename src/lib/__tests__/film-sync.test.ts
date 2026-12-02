@@ -163,9 +163,10 @@ describe("play windows", () => {
     const run1 = estimatePlayMs({ ...base, playType: "run", yards: 1 });
     const run25 = estimatePlayMs({ ...base, playType: "run", yards: 25 });
     const inc = estimatePlayMs({ ...base, playType: "pass", yards: 0, complete: false });
-    const pass5 = estimatePlayMs({ ...base, playType: "pass", yards: 5, complete: true });
+    const pass5 = estimatePlayMs({ ...base, playType: "pass", yards: 10, complete: true });
     const pass25td = estimatePlayMs({ ...base, playType: "pass", yards: 25, complete: true, touchdown: true });
     expect(run1).toBeLessThan(run25);
+    expect(inc).toBe(5000);
     expect(inc).toBeLessThan(pass5);
     expect(pass5).toBeLessThan(pass25td);
     expect(estimatePlayMs({ ...base, playType: "pass", yards: 0, sack: true, sackType: "coverage" })).toBe(7000);

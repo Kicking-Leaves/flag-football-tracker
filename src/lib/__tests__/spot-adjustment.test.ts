@@ -55,8 +55,10 @@ describe("setting the ball, down and spot by hand", () => {
 
     const rebuilt = rebuildGame(after, after.plays);
     expect(rebuilt.down).toBe(after.down);
-    expect(rebuilt.lineOfScrimmage).toBe(31);
-    expect(rebuilt.yardsToGo).toBe(2);
+    // 4th down at 30, +1 → turnover on downs at 31: the opponent starts at its 19.
+    expect(rebuilt.possession).toBe("opponent");
+    expect(rebuilt.lineOfScrimmage).toBe(19);
+    expect(rebuilt.yardsToGo).toBe(14);
     expect(rebuilt.plays.map((p) => p.id)).toEqual(after.plays.map((p) => p.id));
   });
 
