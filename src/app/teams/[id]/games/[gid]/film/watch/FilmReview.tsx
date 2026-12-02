@@ -192,7 +192,7 @@ export default function FilmReview(props: Props) {
   const [rate, setRate] = useState(1);
   const [showBug, setShowBug] = useState(false);
   // One choice for both the on-screen scoreboard and downloads.
-  const [bugPosition, setBugPosition] = useState<ScorebugPosition>("bottom-left");
+  const [bugPosition, setBugPosition] = useState<ScorebugPosition>("top-center");
   const [time, setTime] = useState(0);
   const [message, setMessage] = useState<string | null>(
     opening && opening.seconds == null ? "No camera recorded this play." : null,
@@ -648,8 +648,22 @@ export default function FilmReview(props: Props) {
               <label className="flex items-center gap-1.5">
                 <input type="checkbox" checked={withBug} onChange={(e) => setWithBug(e.target.checked)} />
                 Include scoreboard
-                {withBug ? ` (${SCOREBUG_POSITIONS.find((p) => p.value === bugPosition)?.label.toLowerCase()})` : ""}
               </label>
+              {withBug && (
+                // Same setting as the player's: the preview shows where it lands.
+                <select
+                  value={bugPosition}
+                  onChange={(e) => setBugPosition(e.target.value as ScorebugPosition)}
+                  aria-label="Scoreboard position in the download"
+                  className="rounded bg-gray-800 px-2 py-1.5"
+                >
+                  {SCOREBUG_POSITIONS.map((p) => (
+                    <option key={p.value} value={p.value}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              )}
               {selectedExport && selectedExport.status !== "ready" ? (
                 <span className="rounded bg-blue-900 px-3 py-1.5 font-medium text-blue-100">
                   {selectedExport.status === "queued"
