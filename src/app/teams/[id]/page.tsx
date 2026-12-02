@@ -10,7 +10,7 @@ import {
   getTeam,
   getTeamOverlayToken,
 } from "@/lib/db";
-import type { Season } from "@/lib/types";
+import { EXHIBITION_TYPES, GAME_TYPE_LABELS, type GameType, type Season } from "@/lib/types";
 import { ROLE_LABELS, can } from "@/lib/permissions";
 import { getTeamFilmInbox } from "@/lib/film/db";
 import FilmInboxCard from "./FilmInboxCard";
@@ -57,7 +57,15 @@ export default async function TeamDashboardPage({
     seasons.map(async (s) => {
       const games = await getGames(supabase, id, s.id);
       const stats = computeSeasonStats(games);
-      return { season: s, stats, totalGames: games.length };
+      return {
+        season: s,
+        stats,
+        totalGames: games.length,
+        completedExhibitions: EXHIBITION_TYPES.map((type) => ({
+          type,
+          count: games.filter((g) => g.status === "completed" && g.game_type === type).length,
+        })).filter((e) => e.count > 0),
+      };
     }),
   );
 
@@ -118,7 +126,7 @@ export default async function TeamDashboardPage({
             </div>
           ) : (
             <ul className="mt-4 space-y-3">
-              {seasonCards.map(({ season, stats, totalGames }) => (
+              {seasonCards.map(({ season, stats, totalGames, completedExhibitions }) => (
                 <SeasonCard
                   key={season.id}
                   teamId={id}
@@ -127,6 +135,7 @@ export default async function TeamDashboardPage({
                   losses={stats.losses}
                   ties={stats.ties}
                   gamesPlayed={stats.gamesPlayed}
+                  completedExhibitions={completedExhibitions}
                   totalGames={totalGames}
                   canManage={isStaff}
                 />
@@ -165,6 +174,8 @@ interface SeasonCardProps {
   losses: number;
   ties: number;
   gamesPlayed: number;
+  /** Finished scrimmages and jamborees, which gamesPlayed leaves out. */
+  completedExhibitions: { type: GameType; count: number }[];
   totalGames: number;
   canManage: boolean;
 }
@@ -176,6 +187,7 @@ function SeasonCard({
   losses,
   ties,
   gamesPlayed,
+  completedExhibitions,
   totalGames,
   canManage,
 }: SeasonCardProps) {
@@ -203,7 +215,7 @@ function SeasonCard({
             </div>
             <p className="mt-1 text-sm text-gray-500">
               {totalGames} {totalGames === 1 ? "game" : "games"} ·{" "}
-              {gamesPlayed} completed
+              {completedLabel(gamesPlayed, completedExhibitions)}
             </p>
           </div>
           {record && (
@@ -220,4 +232,17 @@ function SeasonCard({
       )}
     </li>
   );
+}
+
+/**
+ * "4 completed", "3 jamborees completed" (none of the season's games played
+ * yet), or "4 completed · 3 jamborees, 1 scrimmage".
+ */
+function completedLabel(seasonGames: number, exhibitions: { type: GameType; count: number }[]): string {
+  const extra = exhibitions
+    .map(({ type, count }) => `${count} ${GAME_TYPE_LABELS[type].toLowerCase()}${count === 1 ? "" : "s"}`)
+    .join(", ");
+  if (!extra) return `${seasonGames} completed`;
+  if (seasonGames === 0) return `${extra} completed`;
+  return `${seasonGames} completed · ${extra}`;
 }
