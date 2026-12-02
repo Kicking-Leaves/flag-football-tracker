@@ -224,6 +224,8 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
     setConfirmReach(null);
     if (isPunt) {
       onSubmit({ possession: state.possession, playType: "punt", isPunt: true, yards: 0 });
+      // The other team's first snap is almost always a pass, not another punt.
+      if (!editing) choosePlayType("pass");
       return;
     }
 
