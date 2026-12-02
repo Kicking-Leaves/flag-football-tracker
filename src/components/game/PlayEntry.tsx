@@ -237,8 +237,6 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
     const confirmedTD = choice === "reached" && pendingReach === "touchdown";
     const confirmedFirstDown = choice === "reached" && pendingReach === "firstDown";
     const fumble = canFumble ? flags.fumble : null;
-    const autoFirstDown =
-      !isCoverageSack && fumble !== "lost" && playYards >= state.yardsToGo && state.yardsToGo > 0;
     const complete = playType === "pass" ? flags.complete && !isSack : true;
 
     const playData: PlayEntryResult = {
@@ -246,7 +244,9 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
       playType,
       yards: playYards,
       complete,
-      firstDown: !isCoverageSack && fumble !== "lost" && (flags.firstDown || autoFirstDown || confirmedFirstDown),
+      // Only a first down the scorer picked (or confirmed). One the yardage
+      // reaches is worked out by the engine, so it's recalculated after edits.
+      firstDown: !isCoverageSack && fumble !== "lost" && (flags.firstDown || confirmedFirstDown),
       touchdown: (flags.touchdown || confirmedTD) && fumble !== "lost" && !isSack,
       interception: playType === "pass" && flags.interception,
       flagPull: !isOffense && !isCoverageSack && flags.flagPull,

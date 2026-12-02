@@ -371,6 +371,13 @@ export function addPlay(state: GameState, input: PlayData): GameState {
   }
 
   if (playData.touchdown) {
+    // A rushing or passing touchdown reaches the line to gain, so it's a
+    // first down too (as the scoring screen used to mark it).
+    if (!playData.firstDown) {
+      play.firstDown = true;
+      play.firstDownAuto = true;
+      if (playData.possession === "team") g.stats.offense.firstDowns++;
+    }
     // Field state stays put; UI will switch to "point after" mode.
     return g;
   }
@@ -418,8 +425,12 @@ export function addPlay(state: GameState, input: PlayData): GameState {
     g.yardsToGo = calculateYardsToFirstDown(newLOS, g.firstDownTarget);
     // Only our offense's first downs are team stats.
     if (!playData.firstDown && playData.possession === "team") g.stats.offense.firstDowns++;
-    // Record that a first down was earned so the log and stats agree.
+    // Record that a first down was earned so the log and stats agree, and
+    // whether the yardage earned it (recalculated on replay) or the scorer
+    // called it.
     play.firstDown = true;
+    if (crossedTarget && !playData.firstDown) play.firstDownAuto = true;
+    else delete play.firstDownAuto;
   } else {
     g.down++;
     if (g.down > 4) {
@@ -827,7 +838,7 @@ function playDataFrom(e: Play, possession: Possession): PlayData {
     playType: e.playType as PlayData["playType"],
     yards: e.yards ?? 0,
     complete: e.complete,
-    firstDown: e.firstDown,
+    firstDown: calledFirstDown(e),
     touchdown: e.touchdown,
     interception: e.interception,
     flagPull: e.flagPull,
@@ -843,6 +854,17 @@ function playDataFrom(e: Play, possession: Possession): PlayData {
     defender: e.defender ?? null,
     defender2: e.defender2 ?? null,
   };
+}
+
+/**
+ * A first down the scorer called, which replays keep. One the yardage reached
+ * is left to the engine, so edits earlier in the game can add or remove it.
+ * Older entries didn't mark which was which: if the play's yards reached the
+ * line to gain it had when it was logged, the yardage earned it.
+ */
+function calledFirstDown(e: Play): boolean {
+  if (!e.firstDown || e.firstDownAuto) return false;
+  return !(e.yardsToGo > 0 && (e.yards ?? 0) >= e.yardsToGo);
 }
 
 function isSnap(e: Play): boolean {

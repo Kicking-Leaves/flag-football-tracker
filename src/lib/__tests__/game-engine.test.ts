@@ -13,7 +13,9 @@ import {
   triggerOvertimeSetup,
   calculateYardsToFirstDown,
   getFirstDownTargetLine,
+  rebuildGame,
 } from "../game-engine";
+import type { Play } from "../types";
 import {
   makeGameState,
   PLAYER_QB,
@@ -165,6 +167,42 @@ describe("addPlay — first-down progression", () => {
     expect(after.down).toBe(2);
     expect(after.lineOfScrimmage).toBe(27);
     expect(after.yardsToGo).toBe(6);
+  });
+
+  it("first downs the yardage earned are recalculated after an edit; called ones stay", () => {
+    let g = makeGameState({ possession: "team", lineOfScrimmage: 5, firstDownTarget: 17, down: 1, yardsToGo: 12 });
+    g = addPlay(g, passPlay(12)); // reaches 17: first down by yardage
+    expect(g.plays[0]).toMatchObject({ firstDown: true, firstDownAuto: true });
+    g = addPlay(g, passPlay(3)); // 1st & 16 at 17 → 2nd & 13
+    g = addPlay(g, { ...passPlay(2), firstDown: true }); // short, but the official called it
+    expect(g.plays[2].firstDownAuto).toBeUndefined();
+    expect(g.down).toBe(1);
+
+    // Edit the first play to 11 yards: no longer a first down.
+    const edited = g.plays.map((e, i) => (i === 0 ? { ...e, yards: 11 } : e));
+    const after = rebuildGame(g, edited);
+    expect(after.plays[0].firstDown).toBeFalsy();
+    expect(after.plays[1]).toMatchObject({ down: 2, yardsToGo: 1 });
+    expect(after.plays[1].firstDown).toBe(true); // +3 from 16 now reaches 17
+    expect(after.plays[2].firstDown).toBe(true); // the called one stays
+  });
+
+  it("older games: a saved first down the yardage reached is recalculated (12/1 Inglemoor play 8)", () => {
+    // Woodinville's opening drive, as logged: 5 → 15 → 15 → 22 → 28 → 28 → 28 → 31 (turnover on downs).
+    let g = makeGameState({ possession: "team" });
+    for (const yards of [10, 0, 7, 6, 0, 0, 3]) {
+      g = addPlay(g, { ...passPlay(yards), complete: yards > 0 });
+    }
+    expect(g).toMatchObject({ possession: "opponent", lineOfScrimmage: 19 });
+    // Inglemoor's run as saved before the fix: 1st & 2 at 31, +8, marked first down.
+    const saved = [
+      ...g.plays,
+      { ...opponentRunPlay(8), id: 99, down: 1, yardsToGo: 2, lineOfScrimmage: 31, firstDown: true } as Play,
+    ];
+    const after = rebuildGame(g, saved);
+    expect(after.plays[7]).toMatchObject({ down: 1, yardsToGo: 14, lineOfScrimmage: 19 });
+    expect(after.plays[7].firstDown).toBeFalsy();
+    expect(after).toMatchObject({ possession: "opponent", down: 2, yardsToGo: 6, lineOfScrimmage: 27 });
   });
 
   it("4th down failure credits defense.turnoversOnDowns when opponent fails", () => {
