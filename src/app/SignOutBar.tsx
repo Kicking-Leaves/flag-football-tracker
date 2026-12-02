@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import FeedbackButton from "@/components/feedback/FeedbackButton";
 
 /**
- * A slim "signed in as … · Sign out" bar at the top of signed-in pages, so
+ * A slim "signed in as … · Feedback · Sign out" bar at the top of signed-in pages, so
  * switching accounts doesn't mean going back home first.
  *
  * Hidden on the home page (it has its own Sign out), sign-in pages, invite
@@ -37,6 +38,7 @@ export default function SignOutBar() {
   return (
     <div className="flex items-center justify-end gap-3 bg-white/80 px-4 py-1.5 text-xs text-gray-500 shadow-sm">
       <span className="min-w-0 truncate">{email}</span>
+      <FeedbackButton />
       <button
         type="button"
         onClick={signOut}
