@@ -490,7 +490,10 @@ export default function FilmReview(props: Props) {
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
       {/* ---------- Video ---------- */}
       <div className="space-y-3">
-        <div className="sticky top-0 z-20 -mx-3 bg-gray-950 px-3 pb-2 sm:static sm:mx-0 sm:px-0">
+        {/* Video, cameras and skip buttons stay pinned at the top while the
+            plays, clip and download panels scroll underneath (not on short
+            laptop screens, where the pinned video would leave no room). */}
+        <div className="sticky top-0 z-20 -mx-3 space-y-2 bg-gray-950 px-3 pt-1 pb-2 shadow-[0_8px_12px_-8px_rgba(0,0,0,0.8)] sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0 [@media(min-width:1024px)_and_(max-height:799px)]:static">
           <div ref={stageRef} className="relative overflow-hidden rounded-lg bg-black" style={{ containerType: "inline-size" }}>
             <video
               key={camera.id}
@@ -535,41 +538,41 @@ export default function FilmReview(props: Props) {
               <div className="absolute top-0 h-3 w-0.5 bg-blue-400" style={{ left: `${(time / durationS) * 100}%` }} />
             </div>
           )}
-        </div>
 
-        {/* Cameras */}
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {cameras.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => switchCamera(c.id)}
-              className={`flex shrink-0 items-center gap-2 rounded-lg border px-2 py-1.5 text-sm ${
-                c.id === camera.id ? "border-blue-400 bg-blue-950" : "border-gray-700 bg-gray-900 hover:border-gray-500"
-              }`}
-            >
-              {c.thumbUrl && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={c.thumbUrl} alt="" className="h-8 w-14 rounded object-cover" />
-              )}
-              {c.name}
-            </button>
-          ))}
-        </div>
+          {/* Cameras */}
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {cameras.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => switchCamera(c.id)}
+                className={`flex shrink-0 items-center gap-2 rounded-lg border px-2.5 py-1 text-sm sm:px-2 sm:py-1.5 ${
+                  c.id === camera.id ? "border-blue-400 bg-blue-950" : "border-gray-700 bg-gray-900 hover:border-gray-500"
+                }`}
+              >
+                {c.thumbUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={c.thumbUrl} alt="" className="hidden h-8 w-14 rounded object-cover sm:block" />
+                )}
+                {c.name}
+              </button>
+            ))}
+          </div>
 
-        {/* Skip back / ahead */}
-        <div className="grid grid-cols-6 gap-1 text-sm font-semibold">
-          {SKIPS.map((d) => (
-            <button
-              key={d}
-              type="button"
-              onClick={() => skip(d)}
-              aria-label={d < 0 ? `Back ${-d} seconds` : `Ahead ${d} seconds`}
-              className="rounded bg-gray-800 py-2 tabular-nums hover:bg-gray-700 active:bg-gray-600"
-            >
-              {d < 0 ? `« ${-d}s` : `${d}s »`}
-            </button>
-          ))}
+          {/* Skip back / ahead */}
+          <div className="grid grid-cols-6 gap-1 text-sm font-semibold">
+            {SKIPS.map((d) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => skip(d)}
+                aria-label={d < 0 ? `Back ${-d} seconds` : `Ahead ${d} seconds`}
+                className="rounded bg-gray-800 py-2 tabular-nums hover:bg-gray-700 active:bg-gray-600"
+              >
+                {d < 0 ? `« ${-d}s` : `${d}s »`}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Controls */}
