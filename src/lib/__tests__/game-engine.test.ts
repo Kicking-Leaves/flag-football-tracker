@@ -1153,3 +1153,15 @@ describe("touchdown yards", () => {
     expect(g.plays[0].yardsAuto).toBeUndefined();
   });
 });
+
+describe("incomplete passes on defense", () => {
+  it("never count a flag pull", () => {
+    const s = makeGameState({ possession: "opponent" });
+    const g = addPlay(s, { possession: "opponent", playType: "pass", yards: 0, complete: false, flagPull: true, defender: PLAYER_DB.id });
+    expect(g.plays[0].flagPull).toBe(false);
+    expect(g.stats.defense.flagPulls).toBe(0);
+    // A player sack is still a flag pull.
+    const sack = addPlay(s, { possession: "opponent", playType: "pass", yards: -3, sack: true, sackType: "player", flagPull: true, defender: PLAYER_DB.id });
+    expect(sack.stats.defense.flagPulls).toBe(1);
+  });
+});
