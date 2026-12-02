@@ -145,6 +145,8 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
   const isPunt = playType === "punt";
   const isCoverageSack = playType === "pass" && flags.sack === "coverage";
   const isSack = playType === "pass" && flags.sack !== null;
+  // Nothing to pull on an incomplete pass (or an interception).
+  const incompletePass = playType === "pass" && !isSack && (!flags.complete || flags.interception);
   // Two defenders can share a flag pull, including a sack.
   const canSplit = !isOffense && !isPunt && !isCoverageSack && flags.flagPull;
   // Fumbles happen on runs and after a catch.
@@ -176,7 +178,15 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
         if (next.fumble === "lost") next.fumble = null;
         if (!isOffense) next.flagPull = false;
       }
-      if (patch.complete === false) next.fumble = null;
+      if (patch.complete === false) {
+        next.fumble = null;
+        // The ball's dead when it lands: no flag to pull.
+        if (!isOffense && !next.sack) next.flagPull = false;
+      }
+      // Back to a completion: the defense's usual flag pull.
+      if (patch.complete === true && !isOffense && !next.sack && !next.interception && !next.touchdown) {
+        next.flagPull = true;
+      }
       if (patch.flagPull === false && next.sack === "player") next.sack = null;
       return next;
     });
@@ -255,7 +265,7 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
       firstDown: !isCoverageSack && fumble !== "lost" && (flags.firstDown || confirmedFirstDown),
       touchdown: (flags.touchdown || confirmedTD) && fumble !== "lost" && !isSack,
       interception: playType === "pass" && flags.interception,
-      flagPull: !isOffense && !isCoverageSack && flags.flagPull,
+      flagPull: !isOffense && !isCoverageSack && !incompletePass && flags.flagPull,
       safety: isOffense && flags.safety,
       passDeflection: !isOffense && playType === "pass" && flags.passDeflection,
       ...(isSack ? { sack: true, sackType: flags.sack ?? "player" } : {}),
@@ -480,7 +490,7 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
               toggle("sack", isSack, "bg-red-700", isOffense ? "Sacked" : "Sack", () =>
                 isSack ? update({ sack: null, complete: true }) : update({ sack: "player" }),
               )}
-            {!isOffense && !isCoverageSack &&
+            {!isOffense && !isCoverageSack && !incompletePass &&
               toggle("flagPull", flags.flagPull, "bg-purple-600", "Flag Pull", () => update({ flagPull: !flags.flagPull }))}
             {!isSack && toggle("firstDown", flags.firstDown, "bg-yellow-500", "1st Down", () => update({ firstDown: !flags.firstDown }))}
             {!isSack && toggle("touchdown", flags.touchdown, "bg-green-600", "Touchdown", () => update({ touchdown: !flags.touchdown }))}

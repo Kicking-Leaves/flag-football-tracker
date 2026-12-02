@@ -234,8 +234,12 @@ function normalizePlayData(input: PlayData): PlayData {
     delete d.sack;
     delete d.sackType;
   }
-  // An incomplete pass is dead when it lands; there's nothing to fumble.
-  if (d.playType === "pass" && !d.complete) delete d.fumble;
+  // An incomplete pass is dead when it lands; there's nothing to fumble, and
+  // no flag to pull (sacks are handled above).
+  if (d.playType === "pass" && !d.complete) {
+    delete d.fumble;
+    if (!d.sack) d.flagPull = false;
+  }
   if (d.interception) delete d.fumble;
   // A return spot only means something on a lost fumble here (interceptions
   // record theirs in handleInterceptionDetails).
