@@ -38,7 +38,6 @@ interface Props {
   cameras: FilmPlayableCamera[];
   initialClips: FilmClip[];
   initialExports: FilmExport[];
-  initialWindow: { preRollS: number; postRollS: number };
   playerNames: Record<string, string>;
   /** Admin/Coach: sync cameras, adjust plays, set the play window. */
   canSync: boolean;
@@ -105,7 +104,7 @@ export default function FilmReview(props: Props) {
   const [opening] = useState(() => {
     const entry = props.initialPlayId != null ? plays.find((e) => e.id === props.initialPlayId) : undefined;
     if (!entry) return null;
-    const item = buildPlayItems(plays, props.initialClips, props.initialWindow.preRollS, props.initialWindow.postRollS).find(
+    const item = buildPlayItems(plays, props.initialClips).find(
       (p) => p.id === entry.id,
     );
     if (!item) return null;
@@ -124,11 +123,10 @@ export default function FilmReview(props: Props) {
 
   const [clips, setClips] = useState(props.initialClips);
   const [exports, setExports] = useState(props.initialExports);
-  const [playWindow, setPlayWindow] = useState(props.initialWindow);
 
   const playItems = useMemo(
-    () => buildPlayItems(plays, clips, playWindow.preRollS, playWindow.postRollS),
-    [plays, clips, playWindow],
+    () => buildPlayItems(plays, clips),
+    [plays, clips],
   );
   const clipItems = useMemo(() => buildClipItems(clips), [clips]);
   const timeline = useMemo(() => scorebugTimeline(state, teamName, opponentName), [state, teamName, opponentName]);
@@ -295,17 +293,6 @@ export default function FilmReview(props: Props) {
     } finally {
       setBusy(null);
     }
-  }
-
-  async function saveWindow(next: { preRollS: number; postRollS: number }) {
-    setBusy("window");
-    const { error } = await supabase
-      .from("rr_teams")
-      .update({ film_pre_roll_s: next.preRollS, film_post_roll_s: next.postRollS })
-      .eq("id", props.teamId);
-    setBusy(null);
-    if (error) setMessage(error.message);
-    else setPlayWindow(next);
   }
 
   // ----- Adjusting a play (Admin/Coach) -----
@@ -740,7 +727,6 @@ export default function FilmReview(props: Props) {
                   </div>
                 </div>
 
-                <PlayWindowForm value={playWindow} busy={busy === "window"} onSave={saveWindow} />
               </div>
             )}
           </div>
@@ -835,6 +821,16 @@ export default function FilmReview(props: Props) {
                       {item.kind === "play" ? item.label : item.title}
                       {item.kind === "play" && item.touchdown && <span className="ml-1.5 text-amber-400">TD</span>}
                       {item.kind === "play" && item.turnover && <span className="ml-1.5 text-red-400">TO</span>}
+                      {item.kind === "play" && item.adjusted && (
+                        <span className="ml-1.5 text-xs text-emerald-400" title="A coach set this play's start and end">
+                          trimmed
+                        </span>
+                      )}
+                      {item.kind === "play" && !item.adjusted && !item.snapLogged && (
+                        <span className="ml-1.5 text-xs text-gray-500" title="No snap logged: the start is estimated">
+                          ≈
+                        </span>
+                      )}
                     </span>
                     <span className="shrink-0 text-xs text-gray-500">
                       {item.kind === "play"
@@ -902,60 +898,3 @@ export default function FilmReview(props: Props) {
   );
 }
 
-function PlayWindowForm({
-  value,
-  busy,
-  onSave,
-}: {
-  value: { preRollS: number; postRollS: number };
-  busy: boolean;
-  onSave: (v: { preRollS: number; postRollS: number }) => void;
-}) {
-  const [pre, setPre] = useState(String(value.preRollS));
-  const [post, setPost] = useState(String(value.postRollS));
-  const preN = Math.round(Number(pre));
-  const postN = Math.round(Number(post));
-  const valid = Number.isFinite(preN) && preN >= 0 && preN <= 120 && Number.isFinite(postN) && postN >= 0 && postN <= 60;
-  const changed = preN !== value.preRollS || postN !== value.postRollS;
-  return (
-    <div className="space-y-2">
-      <p className="text-gray-300">
-        Play length for this team. The scorer logs a play after it ends, so each play starts before the logged time.
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-1.5">
-          Start
-          <input
-            type="number"
-            min={0}
-            max={120}
-            value={pre}
-            onChange={(e) => setPre(e.target.value)}
-            className="w-16 rounded bg-gray-800 px-2 py-1"
-          />
-          s before
-        </label>
-        <label className="flex items-center gap-1.5">
-          End
-          <input
-            type="number"
-            min={0}
-            max={60}
-            value={post}
-            onChange={(e) => setPost(e.target.value)}
-            className="w-16 rounded bg-gray-800 px-2 py-1"
-          />
-          s after
-        </label>
-        <button
-          type="button"
-          disabled={!valid || !changed || busy}
-          onClick={() => onSave({ preRollS: preN, postRollS: postN })}
-          className="rounded bg-blue-600 px-3 py-1 font-medium disabled:opacity-50"
-        >
-          Save
-        </button>
-      </div>
-    </div>
-  );
-}

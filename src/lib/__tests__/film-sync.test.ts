@@ -13,9 +13,14 @@ import {
   suggestHourShift,
   videoSecondsAt,
   wallAtVideo,
+  estimatePlayMs,
+  estimatePlayWindow,
+  estimateScorerDelayMs,
+  LEAD_IN_MS,
+  AFTER_WHISTLE_MS,
 } from "../film/sync";
 import type { FilmClip } from "../film/types";
-import type { GameState, PlayData } from "../types";
+import type { GameState, Play, PlayData } from "../types";
 import { makeGameState, PLAYER_QB, PLAYER_WR } from "./helpers";
 
 const T0 = Date.parse("2026-11-21T19:00:00.000-08:00");
@@ -95,10 +100,11 @@ describe("plays and clips on the timeline", () => {
     const adjust: Pick<FilmClip, "play_id" | "start_at" | "end_at">[] = [
       { play_id: g.plays[1].id, start_at: new Date(T0 + 15_000).toISOString(), end_at: new Date(T0 + 45_000).toISOString() },
     ];
-    const items = buildPlayItems(g.plays, adjust, 20, 4);
+    const items = buildPlayItems(g.plays, adjust);
     expect(items.map((i) => i.number)).toEqual([2, 3]);
     expect(items[0]).toMatchObject({ startAt: T0 + 15_000, endAt: T0 + 45_000, adjusted: true, label: "Play 2 (2nd & 7)" });
-    expect(items[1]).toMatchObject({ startAt: T0 + 50_000, endAt: T0 + 74_000, adjusted: false, turnover: true });
+    const est = estimatePlayWindow(g.plays[2], T0 + 70_000);
+    expect(items[1]).toMatchObject({ startAt: est.startAt, endAt: est.endAt, adjusted: false, turnover: true, snapLogged: false });
     expect(items[0].players).toEqual([PLAYER_QB.id, PLAYER_WR.id]);
   });
 
@@ -146,5 +152,79 @@ describe("download names", () => {
     expect(
       exportFileName({ gameDate: "2026-11-21T00:00:00Z", opponent: 'A/B "C"', label: "Clip", camera: "End:zone", overlay: true }),
     ).toBe("2026-11-21 vs A B C – Clip – End zone (scoreboard).mp4");
+  });
+});
+
+describe("play windows", () => {
+  const base = { id: 1, possession: "team", down: 1, yardsToGo: 12, lineOfScrimmage: 5 } as const;
+  const logged = Date.parse("2026-12-01T16:40:00-08:00");
+
+  it("estimates longer plays for bigger gains and fixed ones for sacks", () => {
+    const run1 = estimatePlayMs({ ...base, playType: "run", yards: 1 });
+    const run25 = estimatePlayMs({ ...base, playType: "run", yards: 25 });
+    const inc = estimatePlayMs({ ...base, playType: "pass", yards: 0, complete: false });
+    const pass5 = estimatePlayMs({ ...base, playType: "pass", yards: 5, complete: true });
+    const pass25td = estimatePlayMs({ ...base, playType: "pass", yards: 25, complete: true, touchdown: true });
+    expect(run1).toBeLessThan(run25);
+    expect(inc).toBeLessThan(pass5);
+    expect(pass5).toBeLessThan(pass25td);
+    expect(estimatePlayMs({ ...base, playType: "pass", yards: 0, sack: true, sackType: "coverage" })).toBe(7000);
+    expect(estimatePlayMs({ ...base, playType: "pass", yards: -3, sack: true, sackType: "player" })).toBeLessThan(7000);
+  });
+
+  it("allows more scorer time for plays with more to enter", () => {
+    const simple = estimateScorerDelayMs({ ...base, playType: "pass", yards: 0, complete: false });
+    const pick = estimateScorerDelayMs({ ...base, playType: "pass", yards: 0, interception: true, defender: "cb" });
+    expect(pick - simple).toBeGreaterThanOrEqual(2000);
+    expect(pick - simple).toBeLessThanOrEqual(5000);
+  });
+
+  it("starts just before a logged snap and ends after the estimated play", () => {
+    const snap = logged - 25_000;
+    const e = { ...base, playType: "run" as const, yards: 10, snapAt: new Date(snap).toISOString() };
+    const w = estimatePlayWindow(e, logged);
+    expect(w.fromSnap).toBe(true);
+    expect(w.startAt).toBe(snap - LEAD_IN_MS);
+    expect(w.endAt).toBe(snap + estimatePlayMs(e) + AFTER_WHISTLE_MS + 2000);
+    expect(w.endAt).toBeLessThanOrEqual(logged);
+  });
+
+  it("without a snap, covers the 12/1 Inglemoor plays' real starts", () => {
+    // [play, seconds from the real snap to when it was logged]
+    const cases: [Play, number][] = [
+      [{ ...base, playType: "run", yards: 10 }, 38],
+      [{ ...base, playType: "pass", yards: 0, complete: false }, 29],
+      [{ ...base, playType: "run", yards: 7, firstDown: true }, 23],
+      [{ ...base, playType: "pass", yards: 6, complete: true }, 22],
+      [{ ...base, playType: "pass", yards: 3, complete: true }, 32],
+    ];
+    for (const [e, lag] of cases) {
+      const w = estimatePlayWindow(e, logged);
+      expect(w.fromSnap).toBe(false);
+      expect(w.startAt).toBeLessThanOrEqual(logged - lag * 1000);
+      expect(w.endAt).toBeLessThanOrEqual(logged);
+    }
+  });
+
+  it("ignores a snap after the play was logged", () => {
+    const e = { ...base, playType: "run" as const, yards: 2, snapAt: new Date(logged + 5000).toISOString() };
+    expect(estimatePlayWindow(e, logged).fromSnap).toBe(false);
+  });
+});
+
+describe("Log Snap", () => {
+  it("is saved on the entry and survives a rebuild after an edit", async () => {
+    const { rebuildGame, recordPenalty } = await import("../game-engine");
+    const snap = "2026-12-01T16:36:02.000-08:00";
+    let g = makeGameState({ possession: "team" });
+    g = addPlay(g, { possession: "team", playType: "run", yards: 4, snapAt: snap });
+    g = recordPenalty(g, { yards: 5, onOffense: false, lossOfDown: false, snapAt: snap });
+    g = addPlay(g, { possession: "team", playType: "run", yards: 2 });
+    expect(g.plays.map((p) => p.snapAt)).toEqual([snap, snap, undefined]);
+
+    const edited = g.plays.map((p, i) => (i === 0 ? { ...p, yards: 6 } : p));
+    const after = rebuildGame(g, edited);
+    expect(after.plays.map((p) => p.snapAt)).toEqual([snap, snap, undefined]);
+    expect(after.plays[0].yards).toBe(6);
   });
 });

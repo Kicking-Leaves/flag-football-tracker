@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getGame, getMyTeamRole, getTeam } from "@/lib/db";
 import { can } from "@/lib/permissions";
-import { getFilmCameras, getFilmClips, getFilmExports, getTeamPlayWindow } from "@/lib/film/db";
+import { getFilmCameras, getFilmClips, getFilmExports } from "@/lib/film/db";
 import { filmConfig, signedReadUrl } from "@/lib/film/server";
 import type { FilmPlayableCamera } from "@/lib/film/types";
 import FilmReview from "./FilmReview";
@@ -37,11 +37,10 @@ export default async function WatchFilmPage({
   ]);
   if (!team || !game || !role || game.team_id !== teamId) notFound();
 
-  const [cameraRows, clips, exports, playWindow] = await Promise.all([
+  const [cameraRows, clips, exports] = await Promise.all([
     getFilmCameras(supabase, gameId),
     getFilmClips(supabase, gameId),
     getFilmExports(supabase, gameId),
-    getTeamPlayWindow(supabase, teamId),
   ]);
 
   const owner = { teamId, gameId };
@@ -109,7 +108,6 @@ export default async function WatchFilmPage({
             cameras={cameras}
             initialClips={clips}
             initialExports={exports}
-            initialWindow={playWindow}
             playerNames={playerNames}
             canSync={can(role, "manageTeam")}
             canClip={can(role, "scoreGame")}

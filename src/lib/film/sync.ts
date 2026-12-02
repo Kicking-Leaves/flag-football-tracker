@@ -17,8 +17,6 @@ import type { FilmClip } from "./types";
 
 /** The play's snap sits this long after the start of its window once synced. */
 export const SNAP_LEAD_MS = 3000;
-export const DEFAULT_PRE_ROLL_S = 20;
-export const DEFAULT_POST_ROLL_S = 4;
 
 export interface SyncCamera {
   recorded_start_at: string | null;
@@ -30,6 +28,80 @@ export function entryWallMs(e: Pick<Play, "recordedAt">): number | null {
   if (!e.recordedAt) return null;
   const t = Date.parse(e.recordedAt);
   return Number.isFinite(t) ? t : null;
+}
+
+// ---------- Where a play sits in time ----------
+//
+// A play's window runs from a little before the snap (breaking the huddle,
+// formation, motion) to a little after the whistle. With a Log Snap tap the
+// snap is known; otherwise it's worked back from when the play was logged:
+//
+//   whistle ≈ logged − scorer delay      snap ≈ whistle − play length
+//
+// Play length and scorer delay are estimates from the play itself (a long
+// run takes longer than a short one; an interception takes longer to log
+// than an incomplete pass). The scorer delay varies a lot from play to play
+// (14–26 s at the 12/1 jamboree), so windows without a snap carry extra slack.
+
+/** Before the snap: breaking the huddle, formation, motion. */
+export const LEAD_IN_MS = 6000;
+/** After the whistle. */
+export const AFTER_WHISTLE_MS = 2000;
+/** Typical time from the whistle to the scorer tapping Record. */
+export const BASE_SCORER_DELAY_MS = 20000;
+/** Extra room without a snap, since the scorer delay varies. */
+export const NO_SNAP_SLACK_MS = 8000;
+
+const clampMs = (ms: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, ms));
+
+/** Estimated time from snap to whistle. */
+export function estimatePlayMs(e: Play): number {
+  const gain = Math.max(0, e.yards ?? 0);
+  let s: number;
+  if (e.playType === "coverage_sack" || (e.sack && e.sackType === "coverage")) s = 7; // the 7-second count
+  else if (e.sack) s = 4;
+  else if (e.playType === "punt") s = 6;
+  else if (e.playType === "penalty") s = 4;
+  else if (e.isPointAfter || e.isOvertimeConversion) s = e.attempt === 1 ? 4 : 5;
+  else if (e.playType === "pass") {
+    if (e.interception) s = e.interceptionReturnTD ? 9 : 6;
+    else if (!e.complete) s = 4;
+    else s = 4 + gain * 0.18; // 5 yds ≈ 5 s, 25 yds ≈ 8.5 s
+  } else if (e.playType === "run") s = 2.5 + gain * 0.2; // 1 yd ≈ 2.7 s, 25 yds ≈ 7.5 s
+  else s = 5;
+  if (e.touchdown) s += 1;
+  if (e.fumble) s += 1;
+  return clampMs(s * 1000, 2000, 15000);
+}
+
+/** Estimated time from the whistle to the scorer tapping Record: more to enter, longer. */
+export function estimateScorerDelayMs(e: Play): number {
+  let extra = 0;
+  if (e.interception) extra += 3; // return spot
+  if (e.fumble) extra += 2;
+  if (e.playType === "penalty") extra += 3; // pick the penalty
+  if (e.touchdown || e.interceptionReturnTD) extra += 2;
+  if (e.defender) extra += 1;
+  if (e.defender2) extra += 1;
+  return BASE_SCORER_DELAY_MS + extra * 1000;
+}
+
+/** The play's window in wall time, from its Log Snap tap or worked back from when it was logged. */
+export function estimatePlayWindow(e: Play, loggedAt: number): { startAt: number; endAt: number; fromSnap: boolean } {
+  const length = estimatePlayMs(e);
+  const snap = e.snapAt ? Date.parse(e.snapAt) : NaN;
+  if (Number.isFinite(snap) && snap <= loggedAt && loggedAt - snap <= 3 * 60_000) {
+    const startAt = snap - LEAD_IN_MS;
+    // The play ended before it was logged.
+    const endAt = Math.max(startAt + 4000, Math.min(loggedAt, snap + length + AFTER_WHISTLE_MS + 2000));
+    return { startAt, endAt, fromSnap: true };
+  }
+  const whistle = loggedAt - estimateScorerDelayMs(e);
+  return {
+    startAt: whistle - length - LEAD_IN_MS - NO_SNAP_SLACK_MS,
+    endAt: Math.min(loggedAt, whistle + AFTER_WHISTLE_MS + NO_SNAP_SLACK_MS),
+    fromSnap: false,
+  };
 }
 
 /**
@@ -111,6 +183,8 @@ export interface FilmPlayItem {
   endAt: number;
   /** A coach moved this play's start or end. */
   adjusted: boolean;
+  /** The scorer tapped Log Snap for this play. */
+  snapLogged: boolean;
   label: string;
   /** Player ids involved, for the player filter. */
   players: string[];
@@ -142,8 +216,6 @@ export function playLabel(number: number, p: Play): string {
 export function buildPlayItems(
   plays: Play[],
   clips: Pick<FilmClip, "play_id" | "start_at" | "end_at">[],
-  preRollS: number,
-  postRollS: number,
 ): FilmPlayItem[] {
   const adjustments = new Map<number, { start: number; end: number }>();
   for (const c of clips) {
@@ -157,6 +229,7 @@ export function buildPlayItems(
     const loggedAt = entryWallMs(entry);
     if (loggedAt === null) continue;
     const adj = adjustments.get(entry.id);
+    const est = adj ? null : estimatePlayWindow(entry, loggedAt);
     items.push({
       kind: "play",
       key: `p${entry.id}`,
@@ -164,9 +237,10 @@ export function buildPlayItems(
       number,
       entry,
       loggedAt,
-      startAt: adj?.start ?? loggedAt - preRollS * 1000,
-      endAt: adj?.end ?? loggedAt + postRollS * 1000,
+      startAt: adj?.start ?? est!.startAt,
+      endAt: adj?.end ?? est!.endAt,
       adjusted: Boolean(adj),
+      snapLogged: Boolean(est?.fromSnap || (adj && entry.snapAt)),
       label: playLabel(number, entry),
       players: [entry.passer, entry.receiver, entry.rusher, entry.defender, entry.defender2].filter((x): x is string => Boolean(x)),
       touchdown: Boolean(entry.touchdown || entry.interceptionReturnTD),

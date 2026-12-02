@@ -5,7 +5,7 @@ import { getGame, getTeam } from "@/lib/db";
 import type { ScorebugPosition } from "@/components/overlay/ScorebugBar";
 import type { GameState } from "@/lib/types";
 import type { GameAccess } from "./access";
-import { getFilmClips, getTeamPlayWindow } from "./db";
+import { getFilmClips } from "./db";
 import { FilmError, startFilmJob } from "./server";
 import {
   buildClipItems,
@@ -48,10 +48,9 @@ export async function requestExport(access: GameAccess, req: ExportRequest): Pro
     throw new FilmError("This camera isn't ready yet.");
   }
 
-  const [game, team, window, clips] = await Promise.all([
+  const [game, team, clips] = await Promise.all([
     getGame(supabase, camera.game_id),
     getTeam(supabase, camera.team_id),
-    getTeamPlayWindow(supabase, camera.team_id),
     getFilmClips(supabase, camera.game_id),
   ]);
   if (!game || !team) throw new FilmError("Game not found.", 404);
@@ -60,7 +59,7 @@ export async function requestExport(access: GameAccess, req: ExportRequest): Pro
 
   let range: { startAt: number; endAt: number; label: string };
   if (req.playId !== undefined) {
-    const item = buildPlayItems(plays, clips, window.preRollS, window.postRollS).find((p) => p.id === req.playId);
+    const item = buildPlayItems(plays, clips).find((p) => p.id === req.playId);
     if (!item) throw new FilmError("That play has no logged time, so it can't be found on film.", 404);
     range = { startAt: item.startAt, endAt: item.endAt, label: item.label };
   } else if (req.clipId) {
