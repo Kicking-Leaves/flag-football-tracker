@@ -294,7 +294,11 @@ export interface Play {
   /** Missing on older plays with sack: true, which were player sacks. */
   sackType?: SackType;
   fumble?: FumbleResult;
-  /** Interception not returned for a TD: where the intercepting team takes over. */
+  /**
+   * Where the defense takes over after an interception (not returned for a
+   * TD) or a returned lost fumble, measured from its own goal line. Absent on
+   * a lost fumble: it takes over where the ball came out.
+   */
   returnSpot?: number;
   isPunt?: boolean;
   passer?: string | null;
@@ -422,6 +426,8 @@ export interface PlayData {
   defender2?: string | null;
   /** Log Snap time (see Play.snapAt). */
   snapAt?: string;
+  /** Lost fumble returned: where the recovering team takes over (see Play.returnSpot). */
+  returnSpot?: number;
 }
 
 /**

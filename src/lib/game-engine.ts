@@ -237,6 +237,9 @@ function normalizePlayData(input: PlayData): PlayData {
   // An incomplete pass is dead when it lands; there's nothing to fumble.
   if (d.playType === "pass" && !d.complete) delete d.fumble;
   if (d.interception) delete d.fumble;
+  // A return spot only means something on a lost fumble here (interceptions
+  // record theirs in handleInterceptionDetails).
+  if (d.fumble !== "lost") delete d.returnSpot;
   if (d.fumble === "lost") {
     d.touchdown = false;
     d.firstDown = false;
@@ -389,12 +392,14 @@ export function addPlay(state: GameState, input: PlayData): GameState {
   }
 
   if (playData.fumble === "lost") {
-    // The defense takes over where the ball was fumbled. Field positions are
-    // measured from each offense's own goal line, so flip the spot.
+    // The defense takes over where the ball was fumbled, or where its return
+    // ended (returnSpot). Field positions are measured from each offense's
+    // own goal line, so flip the spot.
     const spot = Math.max(FIELD_MIN, Math.min(FIELD_MAX, g.lineOfScrimmage + playData.yards));
+    const takeover = playData.returnSpot ?? FIELD_MAX - spot;
     g.possession = flipPossession(g.possession);
     g.down = 1;
-    g.lineOfScrimmage = Math.max(FIELD_MIN, Math.min(FIELD_MAX, FIELD_MAX - spot));
+    g.lineOfScrimmage = Math.max(FIELD_MIN, Math.min(FIELD_MAX - 1, takeover));
     g.firstDownTarget = getFirstDownTargetLine(g.lineOfScrimmage, null);
     g.yardsToGo = calculateYardsToFirstDown(g.lineOfScrimmage, g.firstDownTarget);
     return g;
@@ -853,6 +858,7 @@ function playDataFrom(e: Play, possession: Possession): PlayData {
     rusher: e.rusher ?? null,
     defender: e.defender ?? null,
     defender2: e.defender2 ?? null,
+    ...(e.fumble === "lost" && e.returnSpot != null ? { returnSpot: e.returnSpot } : {}),
   };
 }
 
