@@ -10,6 +10,7 @@ import {
   buildClipItems,
   buildPlayItems,
   cameraBaseMs,
+  cutRange,
   nudgeForSnap,
   playLabel,
   timesFromFilmSnap,
@@ -191,7 +192,7 @@ export default function FilmReview(props: Props) {
   const [rate, setRate] = useState(1);
   const [showBug, setShowBug] = useState(false);
   // One choice for both the on-screen scoreboard and downloads.
-  const [bugPosition, setBugPosition] = useState<ScorebugPosition>("bottom-left");
+  const [bugPosition, setBugPosition] = useState<ScorebugPosition>("top-center");
   const [time, setTime] = useState(0);
   const [message, setMessage] = useState<string | null>(
     opening && opening.seconds == null ? "No camera recorded this play." : null,
@@ -414,6 +415,8 @@ export default function FilmReview(props: Props) {
 
   // ----- Downloads -----
   const [withBug, setWithBug] = useState(true);
+  // Cuts this person asked for that should save as soon as they're ready.
+  const autoSave = useRef(new Set<string>());
   const inFlight = exports.some((e) => e.status === "queued" || e.status === "processing");
   useEffect(() => {
     if (!inFlight) return;
@@ -421,10 +424,19 @@ export default function FilmReview(props: Props) {
       try {
         const res = await api<{ exports: FilmExport[] }>(`/api/film/games/${props.gameId}/exports`);
         setExports(res.exports);
+        for (const e of res.exports) {
+          if (!autoSave.current.has(e.id)) continue;
+          if (e.status === "ready") {
+            autoSave.current.delete(e.id);
+            saveExport(e.id);
+          } else if (e.status === "failed") {
+            autoSave.current.delete(e.id);
+          }
+        }
       } catch {
         // Try again on the next tick.
       }
-    }, 4000);
+    }, 3000);
     return () => clearInterval(id);
   }, [inFlight, props.gameId]);
 
@@ -432,6 +444,7 @@ export default function FilmReview(props: Props) {
     setBusy("download");
     setMessage(null);
     try {
+      // Reuses an identical cut anyone on the team already made.
       const res = await api<{ export: FilmExport }>("/api/film/exports", {
         method: "POST",
         body: JSON.stringify({
@@ -442,12 +455,29 @@ export default function FilmReview(props: Props) {
         }),
       });
       setExports((list) => [res.export, ...list.filter((e) => e.id !== res.export.id)]);
+      if (res.export.status === "ready") saveExport(res.export.id);
+      else autoSave.current.add(res.export.id);
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Couldn't start the download.");
     } finally {
       setBusy(null);
     }
   }
+
+  // The selected play or clip's cut on this camera with these scoreboard
+  // settings, if anyone has made it (or is making it).
+  const selectedCut = selected && base !== null ? cutRange(camera, base, selected.startAt, selected.endAt) : null;
+  const selectedExport = !selectedCut
+    ? null
+    : (exports.find(
+        (e) =>
+          e.camera_id === camera.id &&
+          e.start_ms === selectedCut.startMs &&
+          e.end_ms === selectedCut.endMs &&
+          e.overlay === withBug &&
+          (!withBug || e.overlay_position === bugPosition) &&
+          e.status !== "failed",
+      ) ?? null);
 
   const cameraName = (id: string) => cameras.find((c) => c.id === id)?.name ?? "Camera";
   const describe = (p: FilmPlayItem) => {
@@ -618,16 +648,44 @@ export default function FilmReview(props: Props) {
               <label className="flex items-center gap-1.5">
                 <input type="checkbox" checked={withBug} onChange={(e) => setWithBug(e.target.checked)} />
                 Include scoreboard
-                {withBug ? ` (${SCOREBUG_POSITIONS.find((p) => p.value === bugPosition)?.label.toLowerCase()})` : ""}
               </label>
-              <button
-                type="button"
-                disabled={busy === "download"}
-                onClick={() => download(selected)}
-                className="rounded bg-blue-600 px-3 py-1.5 font-medium hover:bg-blue-500 disabled:opacity-50"
-              >
-                {busy === "download" ? "Starting…" : `Download from ${camera.name}`}
-              </button>
+              {withBug && (
+                // Same setting as the player's: the preview shows where it lands.
+                <select
+                  value={bugPosition}
+                  onChange={(e) => setBugPosition(e.target.value as ScorebugPosition)}
+                  aria-label="Scoreboard position in the download"
+                  className="rounded bg-gray-800 px-2 py-1.5"
+                >
+                  {SCOREBUG_POSITIONS.map((p) => (
+                    <option key={p.value} value={p.value}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {selectedExport && selectedExport.status !== "ready" ? (
+                <span className="rounded bg-blue-900 px-3 py-1.5 font-medium text-blue-100">
+                  {selectedExport.status === "queued"
+                    ? "Cutting the clip…"
+                    : `Cutting the clip… ${selectedExport.progress}%`}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  disabled={busy === "download"}
+                  onClick={() => download(selected)}
+                  className="rounded bg-blue-600 px-3 py-1.5 font-medium hover:bg-blue-500 disabled:opacity-50"
+                  title={selectedExport ? "Already cut: saves right away" : "Cuts this clip, then saves it"}
+                >
+                  {busy === "download" ? "Starting…" : `Download from ${camera.name}`}
+                  {selectedExport && busy !== "download" && (
+                    <span className="ml-1.5 text-xs font-normal text-blue-100">
+                      · ready{selectedExport.size_bytes ? `, ${formatBytes(selectedExport.size_bytes)}` : ""}
+                    </span>
+                  )}
+                </button>
+              )}
               {canSync && selectedPlay && (
                 <>
                   <button
@@ -977,3 +1035,12 @@ export default function FilmReview(props: Props) {
   );
 }
 
+/** Save a finished cut: the link redirects to the file with a download name. */
+function saveExport(id: string) {
+  const a = document.createElement("a");
+  a.href = `/api/film/exports/${id}?download=1`;
+  a.rel = "noopener";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
