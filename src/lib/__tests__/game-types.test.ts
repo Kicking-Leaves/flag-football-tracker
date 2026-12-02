@@ -174,6 +174,33 @@ describe("jamborees", () => {
     expect(isExhibition("postseason")).toBe(false);
     expect(GAME_TYPE_LABELS.jamboree).toBe("Jamboree");
   });
+
+  it("have their own season stats scope", () => {
+    expect(inSeasonScope({ game_type: "jamboree" }, "jamboree")).toBe(true);
+    expect(inSeasonScope({ game_type: "scrimmage" }, "jamboree")).toBe(false);
+    expect(inSeasonScope({ game_type: "regular" }, "jamboree")).toBe(false);
+    expect(inSeasonScope({}, "jamboree")).toBe(false);
+
+    const games = [
+      { ...typed("regular", "win", 21, 0), opponent_name: "Monroe" },
+      { ...typed("jamboree", "win", 14, 0), opponent_name: "Inglemoor" },
+      { ...typed("jamboree", "loss", 6, 7), opponent_name: "Bothell" },
+      { ...typed("scrimmage"), opponent_name: "Redmond" },
+    ] as Game[];
+    const jam = computeSeasonStats(games, "jamboree");
+    expect(jam.gamesPlayed).toBe(2);
+    expect([jam.wins, jam.losses]).toEqual([1, 1]);
+    expect(jam.totalPointsFor).toBe(20);
+    expect(computeSeasonStats(games, "full").gamesPlayed).toBe(1);
+
+    const csv = generateSeasonCSV("Woodinville", jam, { seasonName: "Winter 2026", scope: "jamboree", games });
+    expect(csv).toContain("Covers,Jamboree");
+    expect(csv).toContain("Jamboree games only");
+    expect(csv).toContain("Inglemoor");
+    expect(csv).toContain("Bothell");
+    expect(csv).not.toContain("Monroe");
+    expect(csv).not.toContain("Redmond");
+  });
 });
 
 describe("players without a number", () => {
