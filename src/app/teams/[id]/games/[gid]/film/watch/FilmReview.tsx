@@ -487,9 +487,9 @@ export default function FilmReview(props: Props) {
   const selectedPlay = selected?.kind === "play" ? selected : null;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
       {/* ---------- Video ---------- */}
-      <div className="space-y-3">
+      <div className="min-w-0 space-y-3">
         {/* Video, cameras and skip buttons stay pinned at the top while the
             plays, clip and download panels scroll underneath (not on short
             laptop screens, where the pinned video would leave no room). */}
@@ -573,16 +573,39 @@ export default function FilmReview(props: Props) {
               </button>
             ))}
           </div>
+
+          {/* Now playing, with previous / next play */}
+          <div className="flex items-center gap-2 text-sm">
+            <button
+              type="button"
+              onClick={() => step(-1)}
+              className="shrink-0 rounded bg-gray-800 px-3 py-1.5 hover:bg-gray-700"
+              aria-label="Previous play"
+            >
+              ← Prev
+            </button>
+            <p className="min-w-0 flex-1 truncate text-center text-gray-300">
+              {wholeGame
+                ? "Whole game"
+                : selected
+                  ? selected.kind === "play"
+                    ? `${selected.label}${selected.touchdown ? " · TD" : ""}${selected.turnover ? " · TO" : ""}`
+                    : selected.title
+                  : "Pick a play below"}
+            </p>
+            <button
+              type="button"
+              onClick={() => step(1)}
+              className="shrink-0 rounded bg-gray-800 px-3 py-1.5 hover:bg-gray-700"
+              aria-label="Next play"
+            >
+              Next →
+            </button>
+          </div>
         </div>
 
         {/* Controls */}
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <button type="button" onClick={() => step(-1)} className="rounded bg-gray-800 px-3 py-1.5 hover:bg-gray-700">
-            ← Prev
-          </button>
-          <button type="button" onClick={() => step(1)} className="rounded bg-gray-800 px-3 py-1.5 hover:bg-gray-700">
-            Next →
-          </button>
           <label className="flex items-center gap-1.5 rounded bg-gray-800 px-3 py-1.5">
             <input type="checkbox" checked={loop} onChange={(e) => setLoop(e.target.checked)} disabled={wholeGame} />
             Loop play
@@ -846,7 +869,7 @@ export default function FilmReview(props: Props) {
       </div>
 
       {/* ---------- Play list ---------- */}
-      <div className="space-y-3">
+      <div className="min-w-0 space-y-3">
         <div className="flex flex-wrap gap-1.5 text-sm">
           {FILTERS.map((f) => (
             <button
@@ -862,18 +885,18 @@ export default function FilmReview(props: Props) {
         </div>
         {filter !== "clips" && (
           <div className="grid grid-cols-3 gap-1.5 text-sm">
-            <select value={half} onChange={(e) => setHalf(e.target.value as typeof half)} className="rounded bg-gray-800 px-2 py-1.5">
+            <select value={half} onChange={(e) => setHalf(e.target.value as typeof half)} className="w-full min-w-0 rounded bg-gray-800 px-2 py-1.5">
               <option value="all">Both halves</option>
               <option value="1">1st half</option>
               <option value="2">2nd half</option>
               <option value="OT">Overtime</option>
             </select>
-            <select value={side} onChange={(e) => setSide(e.target.value as typeof side)} className="rounded bg-gray-800 px-2 py-1.5">
+            <select value={side} onChange={(e) => setSide(e.target.value as typeof side)} className="w-full min-w-0 rounded bg-gray-800 px-2 py-1.5">
               <option value="all">Both sides</option>
               <option value="team">{teamName} offense</option>
               <option value="opponent">{teamName} defense</option>
             </select>
-            <select value={player} onChange={(e) => setPlayer(e.target.value)} className="rounded bg-gray-800 px-2 py-1.5">
+            <select value={player} onChange={(e) => setPlayer(e.target.value)} className="w-full min-w-0 rounded bg-gray-800 px-2 py-1.5">
               <option value="">All players</option>
               {playersInGame.map((id) => (
                 <option key={id} value={id}>
@@ -881,12 +904,12 @@ export default function FilmReview(props: Props) {
                 </option>
               ))}
             </select>
-            <select value={playType} onChange={(e) => setPlayType(e.target.value as typeof playType)} className="rounded bg-gray-800 px-2 py-1.5">
+            <select value={playType} onChange={(e) => setPlayType(e.target.value as typeof playType)} className="w-full min-w-0 rounded bg-gray-800 px-2 py-1.5">
               <option value="all">All play types</option>
               <option value="pass">Pass</option>
               <option value="run">Run</option>
             </select>
-            <select value={down} onChange={(e) => setDown(e.target.value as typeof down)} className="rounded bg-gray-800 px-2 py-1.5">
+            <select value={down} onChange={(e) => setDown(e.target.value as typeof down)} className="w-full min-w-0 rounded bg-gray-800 px-2 py-1.5">
               <option value="all">All downs</option>
               <option value="1">1st down</option>
               <option value="2">2nd down</option>
@@ -911,7 +934,7 @@ export default function FilmReview(props: Props) {
           </div>
         )}
 
-        <ol className="max-h-[70vh] space-y-1 overflow-y-auto pr-1">
+        <ol className="space-y-1 lg:max-h-[70vh] lg:overflow-y-auto lg:pr-1">
           {visible.length === 0 && (
             <li className="rounded bg-gray-900 p-3 text-sm text-gray-400">
               {filter === "clips" ? "No clips yet." : "No plays match."}

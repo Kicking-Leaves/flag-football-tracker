@@ -77,7 +77,7 @@ export default async function WatchFilmPage({
   }
 
   return (
-    <main className="min-h-screen bg-gray-950 pb-24 text-white">
+    <main className="min-h-screen overflow-x-clip bg-gray-950 pb-24 text-white">
       <div className="mx-auto max-w-6xl p-3 sm:p-6">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
           <div>
