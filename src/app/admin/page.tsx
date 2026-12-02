@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { getAdminAccounts, getAdminTeams, isSiteAdmin } from "@/lib/admin";
+import { getAdminAccounts, getAdminPlayerLinks, getAdminTeamRosters, getAdminTeams, isSiteAdmin } from "@/lib/admin";
 import AccountsAdmin from "./AccountsAdmin";
 
 export const dynamic = "force-dynamic";
@@ -18,9 +18,11 @@ export default async function AdminPage({
   if (!user) redirect("/auth/login?next=/admin");
   if (!(await isSiteAdmin(supabase))) notFound();
 
-  const [accounts, teams, { status }] = await Promise.all([
+  const [accounts, teams, rosters, playerLinks, { status }] = await Promise.all([
     getAdminAccounts(supabase),
     getAdminTeams(supabase),
+    getAdminTeamRosters(supabase),
+    getAdminPlayerLinks(supabase),
     searchParams,
   ]);
 
@@ -47,6 +49,8 @@ export default async function AdminPage({
         <AccountsAdmin
           accounts={accounts}
           teams={teams}
+          rosters={rosters}
+          playerLinks={playerLinks}
           currentUserId={user.id}
           initialStatus={status === "pending" || status === "suspended" || status === "approved" || status === "rejected" ? status : undefined}
         />
