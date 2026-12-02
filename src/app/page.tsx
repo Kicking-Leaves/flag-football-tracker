@@ -13,6 +13,8 @@ import {
 import { playerLabel } from "@/lib/types";
 import { ROLE_LABELS } from "@/lib/permissions";
 import LogoutButton from "./logout-button";
+import FeedbackButton from "@/components/feedback/FeedbackButton";
+import { newFeedbackCount } from "@/lib/feedback";
 import { isSiteAdmin, pendingAccountCount } from "@/lib/admin";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +31,9 @@ export default async function Home() {
     getMyTeamRoles(supabase, user.id),
     isSiteAdmin(supabase),
   ]);
-  const pending = siteAdmin ? await pendingAccountCount(supabase) : 0;
+  const [pending, newFeedback] = siteAdmin
+    ? await Promise.all([pendingAccountCount(supabase), newFeedbackCount(supabase)])
+    : [0, 0];
 
   // For each team, pull the active season's games to surface a record summary.
   // Teams with no active season fall back to "all games" so legacy rows still
@@ -70,12 +74,21 @@ export default async function Home() {
             </div>
             <div className="flex flex-col items-end gap-2">
               <LogoutButton />
+              <FeedbackButton className="rounded border border-white/60 px-4 py-2 text-sm font-medium" />
               {siteAdmin && (
                 <Link
                   href={pending ? "/admin?status=pending" : "/admin"}
                   className="rounded border border-white/60 px-4 py-2 text-sm font-medium"
                 >
                   Site admin{pending ? ` (${pending} pending)` : ""}
+                </Link>
+              )}
+              {siteAdmin && newFeedback > 0 && (
+                <Link
+                  href="/admin/feedback"
+                  className="rounded border border-white/60 px-4 py-2 text-sm font-medium"
+                >
+                  Feedback ({newFeedback} new)
                 </Link>
               )}
             </div>

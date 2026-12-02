@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getAdminAccounts, getAdminPlayerLinks, getAdminTeamRosters, getAdminTeams, isSiteAdmin } from "@/lib/admin";
 import AccountsAdmin from "./AccountsAdmin";
+import { newFeedbackCount } from "@/lib/feedback";
 
 export const dynamic = "force-dynamic";
 
@@ -18,11 +19,12 @@ export default async function AdminPage({
   if (!user) redirect("/auth/login?next=/admin");
   if (!(await isSiteAdmin(supabase))) notFound();
 
-  const [accounts, teams, rosters, playerLinks, { status }] = await Promise.all([
+  const [accounts, teams, rosters, playerLinks, newFeedback, { status }] = await Promise.all([
     getAdminAccounts(supabase),
     getAdminTeams(supabase),
     getAdminTeamRosters(supabase),
     getAdminPlayerLinks(supabase),
+    newFeedbackCount(supabase),
     searchParams,
   ]);
 
@@ -39,12 +41,20 @@ export default async function AdminPage({
               Accounts, team memberships and roles across RouteRunnr.
             </p>
           </div>
-          <Link
-            href="/admin/audit"
-            className="rounded-xl bg-gray-800 px-4 py-2 text-sm font-bold text-white shadow"
-          >
-            Change log
-          </Link>
+          <div className="flex gap-2">
+            <Link
+              href="/admin/feedback"
+              className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow"
+            >
+              Feedback{newFeedback ? ` (${newFeedback} new)` : ""}
+            </Link>
+            <Link
+              href="/admin/audit"
+              className="rounded-xl bg-gray-800 px-4 py-2 text-sm font-bold text-white shadow"
+            >
+              Change log
+            </Link>
+          </div>
         </div>
         <AccountsAdmin
           accounts={accounts}
