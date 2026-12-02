@@ -2,7 +2,7 @@
 // with row-level security (see supabase/migrations/*_rr_team_roles.sql); this
 // module only decides what the UI shows.
 
-export const TEAM_ROLES = ["admin", "coach", "stat_keeper", "player", "parent"] as const;
+export const TEAM_ROLES = ["admin", "coach", "stat_keeper", "player", "parent", "fan"] as const;
 export type TeamRole = (typeof TEAM_ROLES)[number];
 
 export const ROLE_LABELS: Record<TeamRole, string> = {
@@ -11,6 +11,7 @@ export const ROLE_LABELS: Record<TeamRole, string> = {
   stat_keeper: "Stat Keeper",
   player: "Player",
   parent: "Parent/Guardian",
+  fan: "Fan",
 };
 
 export const ROLE_DESCRIPTIONS: Record<TeamRole, string> = {
@@ -19,6 +20,7 @@ export const ROLE_DESCRIPTIONS: Record<TeamRole, string> = {
   stat_keeper: "Create and score games, edit game stats, and export stats.",
   player: "View games, results and stats.",
   parent: "View games, players and stats.",
+  fan: "Follows the team: games, players, stats and film.",
 };
 
 export type Capability =

@@ -1361,3 +1361,23 @@ export async function removePlayerLink(supabase: SupabaseClient, linkId: string)
   const { error } = await supabase.from("rr_player_links").delete().eq("id", linkId);
   if (error) throw error;
 }
+
+// ---------- Following other teams (fan role) ----------
+
+export interface FollowableTeam {
+  team_id: string;
+  team_name: string;
+  school_name: string;
+}
+
+/** Other teams at your school that you can follow as a fan. */
+export async function getFollowableTeams(supabase: SupabaseClient): Promise<FollowableTeam[]> {
+  const { data, error } = await supabase.rpc("rr_followable_teams");
+  if (error) throw error;
+  return (data ?? []) as FollowableTeam[];
+}
+
+export async function followTeam(supabase: SupabaseClient, teamId: string): Promise<void> {
+  const { error } = await supabase.rpc("rr_follow_team", { p_team: teamId });
+  if (error) throw error;
+}

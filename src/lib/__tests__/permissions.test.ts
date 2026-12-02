@@ -54,7 +54,7 @@ describe("role capabilities", () => {
 describe("assigning roles", () => {
   it("admins can assign every role; coaches every role but admin", () => {
     expect(assignableRoles("admin")).toEqual([...TEAM_ROLES]);
-    expect(assignableRoles("coach")).toEqual(["coach", "stat_keeper", "player", "parent"]);
+    expect(assignableRoles("coach")).toEqual(["coach", "stat_keeper", "player", "parent", "fan"]);
   });
 
   it("other roles can't assign anything", () => {
@@ -120,6 +120,14 @@ describe("emailRedirectPath", () => {
   it("falls back for missing or off-site addresses", () => {
     for (const bad of [null, "", "https://evil.com/x", `${origin}/auth/callback?next=//evil.com`, "http://localhost:3000"]) {
       expect(emailRedirectPath(bad, origin)).toBe("/");
+    }
+  });
+});
+
+describe("fan role", () => {
+  it("is view-only: no team, roster, member, scoring or export capabilities", () => {
+    for (const c of ["manageTeam", "manageRoster", "manageMembers", "manageAdmins", "createGame", "scoreGame", "deleteGame", "exportStats"] as const) {
+      expect(can("fan", c)).toBe(false);
     }
   });
 });

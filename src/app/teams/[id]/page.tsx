@@ -211,7 +211,7 @@ export default async function TeamDashboardPage({
 
         {!can(role, "manageMembers") && (
           <div className="mt-8 text-center">
-            <LeaveTeamButton teamId={id} userId={user.id} />
+            <LeaveTeamButton teamId={id} userId={user.id} fan={role === "fan"} />
           </div>
         )}
       </div>
