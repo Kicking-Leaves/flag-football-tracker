@@ -275,6 +275,12 @@ export interface Play {
   yards: number;
   complete?: boolean;
   firstDown?: boolean;
+  /**
+   * The engine set firstDown because the yardage reached the line to gain
+   * (rather than the scorer picking it), so it's recalculated when the game
+   * is replayed after an edit.
+   */
+  firstDownAuto?: boolean;
   touchdown?: boolean;
   turnover?: boolean;
   interception?: boolean;
