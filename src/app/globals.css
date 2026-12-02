@@ -1,6 +1,9 @@
 @import "tailwindcss";
 
 :root {
+  /* The app is designed for a light background only. Without this, a phone
+     in Dark Mode inherited near-white text on light-gray buttons. */
+  color-scheme: light;
   --background: #ffffff;
   --foreground: #171717;
 }
@@ -10,13 +13,6 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {
