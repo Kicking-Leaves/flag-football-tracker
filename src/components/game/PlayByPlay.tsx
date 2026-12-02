@@ -7,6 +7,7 @@ import { isMarker, replayTimeline } from "@/lib/game-engine";
 import { describePlayType, describeResult } from "@/lib/csv";
 import PlayEntry, { type PlayEntryResult } from "./PlayEntry";
 import PenaltyEntry from "./PenaltyEntry";
+import SpotEditor from "./SpotEditor";
 
 interface PlayByPlayProps {
   state: GameState;
@@ -282,6 +283,25 @@ function EntryEditor({
           onSubmit={(data: PlayEntryResult) => onSave({ ...base, ...data, possession } as Play)}
         />
       </>
+    );
+  } else if (e.playType === "spot_adjustment") {
+    body = (
+      <div className="rounded-2xl bg-white p-6 shadow-xl">
+        <SpotEditor
+          initial={{
+            possession: e.possession ?? "team",
+            down: e.down,
+            lineOfScrimmage: e.lineOfScrimmage,
+            firstDownTarget: e.firstDownTarget,
+          }}
+          teamName={teamName}
+          opponentName={opponentName}
+          saveLabel="Save"
+          onSave={(spot) =>
+            onSave({ ...e, ...spot, yardsToGo: spot.firstDownTarget - spot.lineOfScrimmage })
+          }
+        />
+      </div>
     );
   } else if (e.playType === "penalty") {
     body = (

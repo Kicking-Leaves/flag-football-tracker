@@ -16,6 +16,7 @@ import OvertimeSetupDialog from "@/components/game/OvertimeSetupDialog";
 import OvertimeConversionEntry from "@/components/game/OvertimeConversionEntry";
 import InGameStatsPanel from "@/components/game/InGameStatsPanel";
 import PlayByPlay from "@/components/game/PlayByPlay";
+import SpotEditor from "@/components/game/SpotEditor";
 import { awaitingPointAfter, lastScoringCheckEntry } from "@/lib/game-engine";
 import type { GameState, Possession } from "@/lib/types";
 
@@ -73,6 +74,7 @@ export default function GameTracker({
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showStatsPanel, setShowStatsPanel] = useState(false);
   const [showPlays, setShowPlays] = useState(false);
+  const [showSpot, setShowSpot] = useState(false);
 
   // Active mode resolves to pointAfter if a TD just happened.
   const activeMode: Mode = needsPointAfter ? "pointAfter" : mode;
@@ -111,6 +113,15 @@ export default function GameTracker({
 
   const roster = state.roster ?? [];
 
+  // The down and spot only mean something while a regulation down is live.
+  const canSetSpot =
+    !state.completed &&
+    !state.isOvertime &&
+    !state.awaitingOvertimeSetup &&
+    !state.awaitingOvertimeConversion &&
+    !state.awaitingInterceptionInfo &&
+    !needsPointAfter;
+
   return (
     <main className="min-h-screen bg-gradient-to-br from-blue-50 via-green-50 to-blue-50 pb-28">
       <div className="mx-auto max-w-2xl p-4">
@@ -133,6 +144,16 @@ export default function GameTracker({
           teamName={teamName}
           opponentName={opponentName}
         />
+
+        {canSetSpot && (
+          <button
+            type="button"
+            onClick={() => setShowSpot(true)}
+            className="-mt-2 mb-4 w-full rounded-xl bg-amber-100 py-2 text-sm font-bold text-amber-900"
+          >
+            Change ball, down &amp; spot
+          </button>
+        )}
 
         {/* Pending dialogs / blocking states */}
         {state.awaitingOvertimeSetup && (
@@ -269,6 +290,33 @@ export default function GameTracker({
           </>
         )}
       </div>
+
+      {/* Ball, down and spot by hand */}
+      {showSpot && canSetSpot && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <h3 className="mb-1 text-2xl font-bold">Change ball, down &amp; spot</h3>
+            <p className="mb-4 text-sm text-gray-600">
+              Logged in the play-by-play; Undo takes it back.
+            </p>
+            <SpotEditor
+              initial={{
+                possession: state.possession,
+                down: state.down,
+                lineOfScrimmage: state.lineOfScrimmage,
+                firstDownTarget: state.firstDownTarget,
+              }}
+              teamName={teamName}
+              opponentName={opponentName}
+              onCancel={() => setShowSpot(false)}
+              onSave={(spot) => {
+                game.setSpot(spot);
+                setShowSpot(false);
+              }}
+            />
+          </div>
+        </div>
+      )}
 
       {/* End-half dialog */}
       {showEndHalfDialog && (

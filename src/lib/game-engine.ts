@@ -667,6 +667,36 @@ export function adjustScore(
   return g;
 }
 
+export interface SpotData {
+  possession: Possession;
+  down: number;
+  lineOfScrimmage: number;
+  /** Defaults to the next line to gain past the ball. */
+  firstDownTarget?: number;
+}
+
+/**
+ * Manual change of the ball, down and spot (the scorer fixing the field
+ * state mid-game). Logged, so undo and play-by-play edits replay it.
+ */
+export function setSpot(state: GameState, spot: SpotData): GameState {
+  const g = clone(state);
+  const los = Math.max(FIELD_MIN, Math.min(FIELD_MAX - 1, Math.round(spot.lineOfScrimmage)));
+  const target =
+    spot.firstDownTarget && spot.firstDownTarget > los
+      ? Math.min(FIELD_MAX, spot.firstDownTarget)
+      : getFirstDownTargetLine(los, null);
+  g.possession = spot.possession;
+  g.down = Math.max(1, Math.min(4, Math.round(spot.down)));
+  g.lineOfScrimmage = los;
+  g.firstDownTarget = target;
+  g.yardsToGo = target - los;
+  delete g.awaitingInterceptionInfo;
+  delete g.interceptionTeam;
+  pushMarker(g, "spot_adjustment", g.possession);
+  return g;
+}
+
 /**
  * Undo the last log entry (play, penalty, try, end of half, score change) by
  * rebuilding the game from the rest of the log.
@@ -711,9 +741,9 @@ export function triggerOvertimeSetup(state: GameState): GameState {
 
 // ---------- Log markers ----------
 
-const MARKER_TYPES = new Set<Play["playType"]>(["half_end", "overtime_start", "score_adjustment"]);
+const MARKER_TYPES = new Set<Play["playType"]>(["half_end", "overtime_start", "score_adjustment", "spot_adjustment"]);
 
-/** End of half, start of overtime, or a score change: not a snap or a try. */
+/** End of half, start of overtime, a score change or a spot change: not a snap or a try. */
 export function isMarker(p: Pick<Play, "playType">): boolean {
   return MARKER_TYPES.has(p.playType);
 }
@@ -874,6 +904,14 @@ function applyEntry(g: GameState, e: Play, next: Play | undefined, original: Gam
       break;
     case "score_adjustment":
       s = adjustScore(s, e.possession ?? "team", e.points ?? 0);
+      break;
+    case "spot_adjustment":
+      s = setSpot(s, {
+        possession: e.possession ?? s.possession,
+        down: e.down,
+        lineOfScrimmage: e.lineOfScrimmage,
+        firstDownTarget: e.firstDownTarget,
+      });
       break;
     case "point_after":
       s = e.isOvertimeConversion
