@@ -281,6 +281,11 @@ export interface Play {
    * is replayed after an edit.
    */
   firstDownAuto?: boolean;
+  /**
+   * A touchdown logged without yards: the engine used the distance to the end
+   * zone, so it's recalculated when the game is replayed after an edit.
+   */
+  yardsAuto?: boolean;
   touchdown?: boolean;
   turnover?: boolean;
   interception?: boolean;

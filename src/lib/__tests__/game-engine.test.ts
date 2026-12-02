@@ -1129,3 +1129,27 @@ describe("lost fumble returns", () => {
     expect(dead).toMatchObject({ possession: "opponent", lineOfScrimmage: 29 });
   });
 });
+
+describe("touchdown yards", () => {
+  it("left at 0, a touchdown covers the distance to the end zone and follows spot changes", () => {
+    // Inglemoor fumbles at their 27; Woodinville takes over, then throws a TD logged with no yards.
+    let g = makeGameState({ possession: "opponent", lineOfScrimmage: 27, firstDownTarget: 33, down: 3, yardsToGo: 6 });
+    g = addPlay(g, { possession: "opponent", playType: "run", yards: 0, fumble: "lost" });
+    g = addPlay(g, { ...passPlay(0), touchdown: true });
+    expect(g.plays[1]).toMatchObject({ yards: 27, yardsAuto: true, touchdown: true });
+    expect(g.stats.offense.passingYards).toBe(27);
+    expect(g.score.team).toBe(6);
+
+    // Record the 5-yard fumble return: the TD is now 22 yards.
+    const edited = g.plays.map((e, i) => (i === 0 ? { ...e, returnSpot: 28 } : e));
+    const after = rebuildGame({ ...g, plays: [] }, edited);
+    expect(after.plays[1]).toMatchObject({ lineOfScrimmage: 28, yards: 22, yardsAuto: true });
+    expect(after.stats.offense.passingYards).toBe(22);
+  });
+
+  it("keeps yards the scorer entered", () => {
+    const g = addPlay(makeGameState({ possession: "team", lineOfScrimmage: 23 }), { ...passPlay(23), touchdown: true });
+    expect(g.plays[0].yards).toBe(23);
+    expect(g.plays[0].yardsAuto).toBeUndefined();
+  });
+});
