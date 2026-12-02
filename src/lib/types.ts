@@ -327,6 +327,11 @@ export interface Play {
    * format as recordedAt. Film windows start just before it.
    */
   snapAt?: string;
+  /**
+   * A coach set this play's snap from film (Set snap here). For a play added
+   * after the game, recordedAt was filled in from that snap too.
+   */
+  timedFromFilm?: boolean;
   /** Period the play was recorded in. */
   half?: 1 | 2 | "OT";
 

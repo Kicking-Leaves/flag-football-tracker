@@ -18,6 +18,7 @@ import {
   estimateScorerDelayMs,
   LEAD_IN_MS,
   AFTER_WHISTLE_MS,
+  timesFromFilmSnap,
 } from "../film/sync";
 import type { FilmClip } from "../film/types";
 import type { GameState, Play, PlayData } from "../types";
@@ -227,5 +228,29 @@ describe("Log Snap", () => {
     const after = rebuildGame(g, edited);
     expect(after.plays.map((p) => p.snapAt)).toEqual([snap, snap, undefined]);
     expect(after.plays[0].yards).toBe(6);
+  });
+});
+
+describe("Set snap here", () => {
+  const base = { id: 7, possession: "opponent", down: 1, yardsToGo: 16, lineOfScrimmage: 17 } as const;
+  const snap = Date.parse("2026-12-01T16:43:27-08:00");
+
+  it("gives a play added after the game a time, so it shows on film", () => {
+    const e: Play = { ...base, playType: "run", yards: 1, flagPull: true, defender: "kai" };
+    expect(buildPlayItems([e], [])).toHaveLength(0);
+    const timed = { ...e, ...timesFromFilmSnap(e, snap) };
+    expect(timed.timedFromFilm).toBe(true);
+    const [item] = buildPlayItems([timed], []);
+    expect(item.snapLogged).toBe(true);
+    expect(item.startAt).toBe(snap - LEAD_IN_MS);
+    expect(item.endAt).toBeGreaterThan(snap);
+  });
+
+  it("keeps a logged time that follows the snap, and replaces one before it", () => {
+    const logged = new Date(snap + 25_000).toISOString();
+    const e: Play = { ...base, playType: "run", yards: 1, recordedAt: logged };
+    expect(timesFromFilmSnap(e, snap).recordedAt).toBe(logged);
+    const early: Play = { ...e, recordedAt: new Date(snap - 60_000).toISOString() };
+    expect(Date.parse(timesFromFilmSnap(early, snap).recordedAt!)).toBeGreaterThan(snap);
   });
 });

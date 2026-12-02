@@ -87,6 +87,21 @@ export function estimateScorerDelayMs(e: Play): number {
   return BASE_SCORER_DELAY_MS + extra * 1000;
 }
 
+/**
+ * A play's times once a coach marks its snap on film: the snap, and for a
+ * play with no logged time (added after the game), a logged time just after
+ * the estimated play so its window and the scoreboard line up.
+ */
+export function timesFromFilmSnap(e: Play, snapWall: number): Pick<Play, "snapAt" | "recordedAt" | "timedFromFilm"> {
+  // Keep the logged time unless there isn't one, or it's before the snap.
+  const logged = e.recordedAt ? Date.parse(e.recordedAt) : NaN;
+  const recordedAt =
+    Number.isFinite(logged) && logged >= snapWall
+      ? e.recordedAt!
+      : new Date(snapWall + estimatePlayMs(e) + AFTER_WHISTLE_MS + 2000).toISOString();
+  return { snapAt: new Date(snapWall).toISOString(), recordedAt, timedFromFilm: true };
+}
+
 /** The play's window in wall time, from its Log Snap tap or worked back from when it was logged. */
 export function estimatePlayWindow(e: Play, loggedAt: number): { startAt: number; endAt: number; fromSnap: boolean } {
   const length = estimatePlayMs(e);
