@@ -13,11 +13,7 @@ import {
 } from "@/lib/db";
 import { playerLabel } from "@/lib/types";
 import { ROLE_LABELS } from "@/lib/permissions";
-import LogoutButton from "./logout-button";
 import FollowTeamsCard from "./FollowTeamsCard";
-import FeedbackButton from "@/components/feedback/FeedbackButton";
-import { newFeedbackCount } from "@/lib/feedback";
-import { isSiteAdmin, pendingAccountCount } from "@/lib/admin";
 
 export const dynamic = "force-dynamic";
 
@@ -28,14 +24,10 @@ export default async function Home() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/auth/login");
 
-  const [teams, roles, siteAdmin] = await Promise.all([
+  const [teams, roles] = await Promise.all([
     getTeams(supabase),
     getMyTeamRoles(supabase, user.id),
-    isSiteAdmin(supabase),
   ]);
-  const [pending, newFeedback] = siteAdmin
-    ? await Promise.all([pendingAccountCount(supabase), newFeedbackCount(supabase)])
-    : [0, 0];
 
   // For each team, pull the active season's games to surface a record summary.
   // Teams with no active season fall back to "all games" so legacy rows still
@@ -65,37 +57,10 @@ export default async function Home() {
     <main className="min-h-screen bg-gradient-to-br from-blue-50 via-green-50 to-blue-50">
       <div className="mx-auto max-w-4xl p-6">
         <div className="mb-8 rounded-2xl bg-gradient-to-r from-green-600 to-blue-600 p-8 text-white shadow-2xl">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <h1 className="text-4xl font-bold">RouteRunnr</h1>
-              <p className="mt-1 text-lg text-green-100">
-                Flag football game tracking — WIAA Washington State Rules
-              </p>
-              <p className="mt-2 text-sm text-green-100">
-                Signed in as {user.email}
-              </p>
-            </div>
-            <div className="flex flex-col items-end gap-2">
-              <LogoutButton />
-              <FeedbackButton className="rounded border border-white/60 px-4 py-2 text-sm font-medium" />
-              {siteAdmin && (
-                <Link
-                  href={pending ? "/admin?status=pending" : "/admin"}
-                  className="rounded border border-white/60 px-4 py-2 text-sm font-medium"
-                >
-                  Site admin{pending ? ` (${pending} pending)` : ""}
-                </Link>
-              )}
-              {siteAdmin && newFeedback > 0 && (
-                <Link
-                  href="/admin/feedback"
-                  className="rounded border border-white/60 px-4 py-2 text-sm font-medium"
-                >
-                  Feedback ({newFeedback} new)
-                </Link>
-              )}
-            </div>
-          </div>
+          <h1 className="text-4xl font-bold">RouteRunnr</h1>
+          <p className="mt-1 text-lg text-green-100">
+            Flag football game tracking — WIAA Washington State Rules
+          </p>
           <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Link
               href="/teams/new"
