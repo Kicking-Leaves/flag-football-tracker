@@ -1165,3 +1165,18 @@ describe("incomplete passes on defense", () => {
     expect(sack.stats.defense.flagPulls).toBe(1);
   });
 });
+
+describe("pass deflections", () => {
+  it("make the pass incomplete, with no flag pull (12/1 Inglemoor: Kate West)", () => {
+    const s = makeGameState({ possession: "opponent", lineOfScrimmage: 28, firstDownTarget: 33, down: 4, yardsToGo: 5 });
+    const g = addPlay(s, {
+      possession: "opponent", playType: "pass", yards: 0, complete: true,
+      passDeflection: true, flagPull: true, defender: PLAYER_DB.id,
+    });
+    expect(g.plays[0]).toMatchObject({ complete: false, passDeflection: true, flagPull: false });
+    expect(g.stats.defense.flagPulls).toBe(0);
+    expect(g.playerStats[PLAYER_DB.id].defense.passDeflections).toBe(1);
+    expect(g.playerStats[PLAYER_DB.id].defense.flagPulls).toBe(0);
+    expect(g.possession).toBe("team"); // 4th down incomplete: turnover on downs
+  });
+});

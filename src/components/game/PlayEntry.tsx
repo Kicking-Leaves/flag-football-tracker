@@ -178,6 +178,14 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
         if (next.fumble === "lost") next.fumble = null;
         if (!isOffense) next.flagPull = false;
       }
+      // A deflected pass falls incomplete.
+      if (patch.passDeflection) {
+        next.complete = false;
+        next.fumble = null;
+        next.touchdown = false;
+        if (!isOffense) next.flagPull = false;
+      }
+      if (patch.complete === true) next.passDeflection = false;
       if (patch.complete === false) {
         next.fumble = null;
         // The ball's dead when it lands: no flag to pull.
