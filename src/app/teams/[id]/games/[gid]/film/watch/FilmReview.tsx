@@ -56,6 +56,9 @@ const FILTERS: { value: Filter; label: string }[] = [
 ];
 const RATES = [1, 0.5, 0.25];
 
+/** Skip buttons under the video, in seconds. */
+const SKIPS = [-30, -10, -5, 5, 10, 30] as const;
+
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     ...init,
@@ -163,6 +166,18 @@ export default function FilmReview(props: Props) {
       return;
     }
     seekTo(toVideo(item.startAt), true);
+  }
+
+  /** Skip back or ahead by `seconds`, keeping play/pause as it was. */
+  function skip(seconds: number) {
+    const v = videoRef.current;
+    if (!v) return;
+    const target = Math.min(Math.max(0, v.currentTime + seconds), durationS);
+    // Looping a play would snap straight back; skipping out of it means look around.
+    if (loop && !wholeGame && selected && base !== null) {
+      if (target < toVideo(selected.startAt) || target > toVideo(selected.endAt)) setLoop(false);
+    }
+    seekTo(target, !v.paused);
   }
 
   function step(delta: number) {
@@ -437,6 +452,21 @@ export default function FilmReview(props: Props) {
                 <img src={c.thumbUrl} alt="" className="h-8 w-14 rounded object-cover" />
               )}
               {c.name}
+            </button>
+          ))}
+        </div>
+
+        {/* Skip back / ahead */}
+        <div className="grid grid-cols-6 gap-1 text-sm font-semibold">
+          {SKIPS.map((d) => (
+            <button
+              key={d}
+              type="button"
+              onClick={() => skip(d)}
+              aria-label={d < 0 ? `Back ${-d} seconds` : `Ahead ${d} seconds`}
+              className="rounded bg-gray-800 py-2 tabular-nums hover:bg-gray-700 active:bg-gray-600"
+            >
+              {d < 0 ? `« ${-d}s` : `${d}s »`}
             </button>
           ))}
         </div>
