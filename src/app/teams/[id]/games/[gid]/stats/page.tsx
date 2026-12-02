@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { getGame, getMyTeamRole, getPlayers, getTeam } from "@/lib/db";
+import { getGame, getMyTeamRole, getPlayers, getSeason, getTeam } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { generateGameCSV, generatePlayByPlayCSV } from "@/lib/csv";
 import StatsTable, {
@@ -38,6 +38,10 @@ export default async function GameStatsPage({
   const canScore = can(role, "scoreGame");
   const canExport = can(role, "exportStats");
   if (game.team_id !== teamId) notFound();
+  // Back to the game's season (older games without one go to the team).
+  const season = game.season_id ? await getSeason(supabase, game.season_id).catch(() => null) : null;
+  const backHref = season ? `/teams/${teamId}/seasons/${season.id}` : `/teams/${teamId}`;
+  const backLabel = season ? `${team.name} · ${season.displayName}` : team.name;
 
   const gd = game.game_data;
   // Names link to the player page when the id is a roster entry on this team
@@ -74,11 +78,8 @@ export default async function GameStatsPage({
     <main className="min-h-screen bg-gradient-to-br from-blue-50 via-green-50 to-blue-50 pb-24">
       <div className="mx-auto max-w-3xl p-6">
         <div className="mb-6 rounded-2xl bg-gradient-to-r from-purple-600 to-blue-600 p-6 text-white shadow-2xl">
-          <Link
-            href={`/teams/${teamId}`}
-            className="text-sm text-purple-100 underline"
-          >
-            ← {team.name}
+          <Link href={backHref} className="text-sm text-purple-100 underline">
+            ← {backLabel}
           </Link>
           <h2 className="mt-2 text-3xl font-bold">Game Statistics</h2>
           <p className="text-lg">
