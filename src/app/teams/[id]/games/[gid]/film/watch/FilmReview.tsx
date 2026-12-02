@@ -11,6 +11,8 @@ import {
   buildPlayItems,
   cameraBaseMs,
   nudgeForSnap,
+  playLabel,
+  timesFromFilmSnap,
   onCamera,
   scorebugAt,
   scorebugTimeline,
@@ -94,7 +96,9 @@ function signedSeconds(ms: number): string {
 }
 
 export default function FilmReview(props: Props) {
-  const { teamName, opponentName, state, playerNames, canSync, canClip } = props;
+  const { teamName, opponentName, playerNames, canSync, canClip } = props;
+  // Local copy: setting a snap from film updates the game.
+  const [state, setGameState] = useState(props.state);
   const supabase = useMemo(() => createClient(), []);
   const plays = useMemo(() => state?.plays ?? [], [state]);
   const names = useMemo(() => ({ team: teamName, opponent: opponentName }), [teamName, opponentName]);
@@ -130,10 +134,19 @@ export default function FilmReview(props: Props) {
   );
   const clipItems = useMemo(() => buildClipItems(clips), [clips]);
   const timeline = useMemo(() => scorebugTimeline(state, teamName, opponentName), [state, teamName, opponentName]);
-  const untimed = useMemo(
-    () => plays.filter((p) => !isMarker(p)).length - playItems.length,
-    [plays, playItems],
-  );
+  // Plays with no logged time (added after the game, or logged before plays
+  // had times): admins and coaches can set their snap from film.
+  const untimedPlays = useMemo(() => {
+    const out: { entry: Play; label: string }[] = [];
+    let n = 0;
+    for (const e of plays) {
+      if (isMarker(e)) continue;
+      n += 1;
+      if (!e.recordedAt) out.push({ entry: e, label: playLabel(n, e) });
+    }
+    return out;
+  }, [plays]);
+  const untimed = untimedPlays.length;
 
   // ----- Filters -----
   const [filter, setFilter] = useState<Filter>("all");
@@ -293,6 +306,35 @@ export default function FilmReview(props: Props) {
     } finally {
       setBusy(null);
     }
+  }
+
+  // ----- Setting a play's snap from film (Admin/Coach) -----
+  async function setSnapHere(entryId: number, label: string) {
+    if (wall === null) return;
+    setBusy("snap");
+    setMessage(null);
+    // Start from the saved game so nothing else is overwritten.
+    const { data, error } = await supabase.from("rr_games").select("game_data").eq("id", props.gameId).single();
+    if (error || !data) {
+      setBusy(null);
+      return setMessage(error?.message ?? "Couldn't load the game.");
+    }
+    const saved = data.game_data as GameState;
+    const target = saved.plays.find((e) => e.id === entryId);
+    if (!target) {
+      setBusy(null);
+      return setMessage("That play isn't in the game any more. Reload the page.");
+    }
+    const next: GameState = {
+      ...saved,
+      plays: saved.plays.map((e) => (e.id === entryId ? { ...e, ...timesFromFilmSnap(e, wall) } : e)),
+    };
+    const { error: saveError } = await supabase.from("rr_games").update({ game_data: next }).eq("id", props.gameId);
+    setBusy(null);
+    if (saveError) return setMessage(saveError.message);
+    setGameState(next);
+    setSelectedKey(`p${entryId}`);
+    setMessage(`Snap for ${label} set at ${clock(time)}.`);
   }
 
   // ----- Adjusting a play (Admin/Coach) -----
@@ -590,6 +632,15 @@ export default function FilmReview(props: Props) {
                 <>
                   <button
                     type="button"
+                    disabled={busy === "snap"}
+                    onClick={() => setSnapHere(selectedPlay.id, selectedPlay.label)}
+                    className="rounded bg-emerald-700 px-3 py-1.5 hover:bg-emerald-600"
+                    title="Mark the snap at this moment; the play's window starts just before it"
+                  >
+                    Set snap here
+                  </button>
+                  <button
+                    type="button"
                     disabled={busy === "adjust"}
                     onClick={() => adjustPlay(selectedPlay, "start")}
                     className="rounded bg-gray-800 px-3 py-1.5 hover:bg-gray-700"
@@ -845,11 +896,39 @@ export default function FilmReview(props: Props) {
             );
           })}
         </ol>
-        {untimed > 0 && filter !== "clips" && (
+        {untimed > 0 && filter !== "clips" && !canSync && (
           <p className="text-xs text-gray-500">
-            {untimed} play{untimed === 1 ? " was" : "s were"} logged before plays had timestamps, so{" "}
-            {untimed === 1 ? "it can't" : "they can't"} be found on film.
+            {untimed} play{untimed === 1 ? " has" : "s have"} no logged time, so {untimed === 1 ? "it isn't" : "they aren't"} on
+            film yet. A coach can set {untimed === 1 ? "its" : "their"} snap.
           </p>
+        )}
+        {untimed > 0 && filter !== "clips" && canSync && (
+          <div className="rounded-lg bg-gray-900 p-3 text-sm">
+            <p className="font-semibold">Plays without a time ({untimed})</p>
+            <p className="mb-2 text-xs text-gray-400">
+              Added after the game, so they aren&apos;t on film yet. Play the video to the snap, then tap the play.
+            </p>
+            <ul className="space-y-1.5">
+              {untimedPlays.map(({ entry, label }) => (
+                <li key={entry.id} className="flex items-center justify-between gap-2 rounded bg-gray-800 px-3 py-2">
+                  <span className="min-w-0">
+                    <span className="block font-medium">{label}</span>
+                    <span className="block truncate text-xs text-gray-400">
+                      {[describePlayType(entry), describeResult(entry, names)].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    disabled={busy === "snap" || wall === null}
+                    onClick={() => setSnapHere(entry.id, label)}
+                    className="shrink-0 rounded bg-emerald-700 px-3 py-1.5 font-semibold hover:bg-emerald-600 disabled:opacity-50"
+                  >
+                    Snap at {clock(time)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
 
         {/* Downloads */}

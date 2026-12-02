@@ -234,6 +234,11 @@ function normalizePlayData(input: PlayData): PlayData {
     delete d.sack;
     delete d.sackType;
   }
+  // A deflected pass falls incomplete.
+  if (d.playType === "pass" && !d.sack && d.passDeflection) {
+    d.complete = false;
+    d.receiver = null;
+  }
   // An incomplete pass is dead when it lands; there's nothing to fumble, and
   // no flag to pull (sacks are handled above).
   if (d.playType === "pass" && !d.complete) {
@@ -890,9 +895,10 @@ function isSnap(e: Play): boolean {
 function keepIdentity(g: GameState, e: Play): void {
   const i = g.plays.length - 1;
   if (i < 0) return;
-  g.plays[i] = { ...g.plays[i], id: e.id, recordedAt: e.recordedAt, snapAt: e.snapAt };
+  g.plays[i] = { ...g.plays[i], id: e.id, recordedAt: e.recordedAt, snapAt: e.snapAt, timedFromFilm: e.timedFromFilm };
   if (!e.recordedAt) delete g.plays[i].recordedAt;
   if (!e.snapAt) delete g.plays[i].snapAt;
+  if (!e.timedFromFilm) delete g.plays[i].timedFromFilm;
 }
 
 /**
