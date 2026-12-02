@@ -72,6 +72,16 @@ describe("overlay frames", () => {
   it("shows TOUCHDOWN from the row", () => {
     expect(overlayFrames({ ...row, possession: "team", awaiting_try: true }).after?.primaryLabel).toBe("TOUCHDOWN");
   });
+
+  it("shows PREGAME before the game is started, with no down or ball", () => {
+    const f = overlayFrames({ ...row, team_score: 0, pregame: true });
+    expect(f.tryResult).toBeNull();
+    expect(f.after?.primaryLabel).toBe("PREGAME");
+    expect(f.after?.downLabel).toBeNull();
+    expect(f.after?.fieldLabel).toBeNull();
+    expect(f.after?.possession).toBeNull();
+    expect(f.after?.teamScore).toBe(0);
+  });
 });
 
 describe("film downloads", () => {

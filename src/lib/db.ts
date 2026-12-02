@@ -1007,6 +1007,19 @@ export async function startGame(
   if (error) throw error;
 }
 
+/**
+ * Puts a scheduled game on the team's stream scoreboard ("PREGAME", 0-0) so
+ * it's up before the toss. Called when the scorer opens the game.
+ */
+export async function markPregame(supabase: SupabaseClient, gameId: string): Promise<void> {
+  const { error } = await supabase
+    .from("rr_games")
+    .update({ pregame_at: new Date().toISOString() })
+    .eq("id", gameId)
+    .eq("status", "scheduled");
+  if (error) throw error;
+}
+
 /** Changes a game between scrimmage, jamboree, regular season and postseason. */
 export async function updateGameType(
   supabase: SupabaseClient,

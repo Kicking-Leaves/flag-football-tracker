@@ -23,7 +23,8 @@ export interface ScorebugData {
    * The bar's headline slot, always populated: the down and distance while
    * play is live, "FINAL" once the game ends, "TOUCHDOWN" until the try is
    * logged, the try's result ("2-PT TRY: GOOD") for a few seconds after it,
-   * and "OT TRY" while an overtime conversion is pending.
+   * "OT TRY" while an overtime conversion is pending, and "PREGAME" before
+   * the game is started.
    */
   primaryLabel: string;
   /** "2nd & 7". Null when no down is live (final, or awaiting an OT try). */
@@ -54,6 +55,8 @@ export interface ScorebugInput {
   awaitingTry?: boolean;
   /** Show this try's result instead of the next down (for TRY_RESULT_MS after it). */
   tryResult?: TryResult | null;
+  /** The game hasn't started (before the toss). */
+  pregame?: boolean;
 }
 
 /** Row shape returned by the rr_get_overlay_scoreboard Postgres function. */
@@ -81,6 +84,8 @@ export interface OverlayScoreboardRow {
   last_try_overtime?: boolean | null;
   /** How much longer to show that try's result, in ms (0 once it's old). */
   last_try_remaining_ms?: number | null;
+  /** A scheduled game the scorer has opened but not started. */
+  pregame?: boolean;
 }
 
 export function ordinal(n: number): string {
@@ -115,15 +120,19 @@ export function formatScorebug(input: ScorebugInput): ScorebugData {
   // Mirrors the in-app board: the down/field line is meaningless once the game
   // is over, between a touchdown and its try, right after a try, or while an
   // overtime conversion is pending.
-  const showTry = !input.completed && input.tryResult ? input.tryResult : null;
-  const awaitingTry = !input.completed && !showTry && Boolean(input.awaitingTry);
-  const downIsLive = !input.completed && !input.awaitingOvertimeConversion && !showTry && !awaitingTry;
+  const pregame = !input.completed && Boolean(input.pregame);
+  const showTry = !input.completed && !pregame && input.tryResult ? input.tryResult : null;
+  const awaitingTry = !input.completed && !pregame && !showTry && Boolean(input.awaitingTry);
+  const downIsLive =
+    !input.completed && !pregame && !input.awaitingOvertimeConversion && !showTry && !awaitingTry;
   const downLabel = downIsLive
     ? `${ordinal(input.down)} & ${input.yardsToGo}`
     : null;
   const headline = input.completed
     ? "FINAL"
-    : showTry
+    : pregame
+      ? "PREGAME"
+      : showTry
       ? tryResultLabel(showTry)
       : awaitingTry
         ? "TOUCHDOWN"
@@ -203,6 +212,7 @@ export function scorebugFromOverlayRow(
     completed: row.completed,
     awaitingOvertimeConversion: row.awaiting_ot_conversion,
     awaitingTry: Boolean(row.awaiting_try),
+    pregame: Boolean(row.pregame),
     tryResult:
       opts.showTryResult && row.last_try_attempt
         ? {
