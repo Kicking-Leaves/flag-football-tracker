@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import ScorebugBar, { SCOREBUG_POSITIONS, type ScorebugPosition } from "@/components/overlay/ScorebugBar";
 import { describePlayType, describeResult } from "@/lib/csv";
-import type { GameState } from "@/lib/types";
+import type { GameState, Play } from "@/lib/types";
 import { isMarker } from "@/lib/game-engine";
 import {
   buildClipItems,
@@ -55,6 +55,18 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: "clips", label: "Clips" },
 ];
 const RATES = [1, 0.5, 0.25];
+
+/**
+ * Pass or run, for the play type filter. Tries count by how they were run (a
+ * passer means a pass); legacy coverage sacks were pass plays. Penalties,
+ * punts and kicked tries are neither.
+ */
+function passOrRun(e: Play): "pass" | "run" | null {
+  if (e.playType === "pass" || e.playType === "coverage_sack") return "pass";
+  if (e.playType === "run") return "run";
+  if (e.isPointAfter || e.isOvertimeConversion) return e.passer ? "pass" : e.rusher ? "run" : null;
+  return null;
+}
 
 /** Skip buttons under the video, in seconds. */
 const SKIPS = [-30, -10, -5, 5, 10, 30] as const;
@@ -110,6 +122,8 @@ export default function FilmReview(props: Props) {
   const [half, setHalf] = useState<"all" | "1" | "2" | "OT">("all");
   const [side, setSide] = useState<"all" | "team" | "opponent">("all");
   const [player, setPlayer] = useState("");
+  const [playType, setPlayType] = useState<"all" | "pass" | "run">("all");
+  const [down, setDown] = useState<"all" | "1" | "2" | "3" | "4">("all");
   const visible: FilmItem[] = useMemo(() => {
     if (filter === "clips") return clipItems;
     return playItems.filter(
@@ -120,9 +134,13 @@ export default function FilmReview(props: Props) {
           (filter === "penalty" && p.penalty)) &&
         (half === "all" || String(p.entry.half ?? "") === half) &&
         (side === "all" || p.entry.possession === side) &&
-        (!player || p.players.includes(player)),
+        (!player || p.players.includes(player)) &&
+        (playType === "all" || passOrRun(p.entry) === playType) &&
+        // Tries aren't on a down.
+        (down === "all" ||
+          (!p.entry.isPointAfter && !p.entry.isOvertimeConversion && String(p.entry.down) === down)),
     );
-  }, [filter, half, side, player, playItems, clipItems]);
+  }, [filter, half, side, player, playType, down, playItems, clipItems]);
   const playersInGame = useMemo(() => {
     const ids = new Set(playItems.flatMap((p) => p.players));
     return [...ids].filter((id) => playerNames[id]).sort((a, b) => playerNames[a].localeCompare(playerNames[b]));
@@ -741,6 +759,33 @@ export default function FilmReview(props: Props) {
                 </option>
               ))}
             </select>
+            <select value={playType} onChange={(e) => setPlayType(e.target.value as typeof playType)} className="rounded bg-gray-800 px-2 py-1.5">
+              <option value="all">All play types</option>
+              <option value="pass">Pass</option>
+              <option value="run">Run</option>
+            </select>
+            <select value={down} onChange={(e) => setDown(e.target.value as typeof down)} className="rounded bg-gray-800 px-2 py-1.5">
+              <option value="all">All downs</option>
+              <option value="1">1st down</option>
+              <option value="2">2nd down</option>
+              <option value="3">3rd down</option>
+              <option value="4">4th down</option>
+            </select>
+            {(half !== "all" || side !== "all" || player || playType !== "all" || down !== "all") && (
+              <button
+                type="button"
+                onClick={() => {
+                  setHalf("all");
+                  setSide("all");
+                  setPlayer("");
+                  setPlayType("all");
+                  setDown("all");
+                }}
+                className="rounded bg-gray-700 px-2 py-1.5 hover:bg-gray-600"
+              >
+                Clear filters
+              </button>
+            )}
           </div>
         )}
 
