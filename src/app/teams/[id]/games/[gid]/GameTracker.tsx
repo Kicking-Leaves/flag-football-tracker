@@ -113,6 +113,12 @@ export default function GameTracker({
 
   const roster = state.roster ?? [];
 
+  // After logging something, jump back to the scoreboard so the scorer sees
+  // the new down and is ready for the next play.
+  function backToTop() {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   // The down and spot only mean something while a regulation down is live.
   const canSetSpot =
     !state.completed &&
@@ -168,6 +174,7 @@ export default function GameTracker({
           <InterceptionDialog
             onSubmit={({ isTD, fieldPos }) => {
               game.handleInterception({ isTD, fieldPos });
+              backToTop();
             }}
           />
         )}
@@ -181,6 +188,7 @@ export default function GameTracker({
             round={state.overtimeRound}
             onSubmit={(data) => {
               game.handleOTConversion(data);
+              backToTop();
               if (state.completed) {
                 router.push(`/teams/${teamId}/games/${gameId}/stats`);
               }
@@ -265,7 +273,10 @@ export default function GameTracker({
               <PlayEntry
                 state={state}
                 roster={roster}
-                onSubmit={(play) => game.addPlay(play)}
+                onSubmit={(play) => {
+                  game.addPlay(play);
+                  backToTop();
+                }}
               />
             )}
             {activeMode === "pointAfter" && (
@@ -275,6 +286,7 @@ export default function GameTracker({
                 onSubmit={(data) => {
                   game.recordPointAfter(data);
                   setMode("normal");
+                  backToTop();
                 }}
               />
             )}
@@ -284,6 +296,7 @@ export default function GameTracker({
                 onSubmit={(data) => {
                   game.recordPenalty(data);
                   setMode("normal");
+                  backToTop();
                 }}
               />
             )}
@@ -312,6 +325,7 @@ export default function GameTracker({
               onSave={(spot) => {
                 game.setSpot(spot);
                 setShowSpot(false);
+                backToTop();
               }}
             />
           </div>
