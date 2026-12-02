@@ -15,6 +15,7 @@ import {
   EXHIBITION_TYPES,
   GAME_TYPE_LABELS,
   inSeasonScope,
+  SEASON_SCOPES,
   type Game,
   type SeasonScope,
 } from "@/lib/types";
@@ -51,6 +52,7 @@ export default async function SeasonDetailPage({
   const canExport = can(role, "exportStats");
   const stats = computeSeasonStats(games);
   const postseason = computeSeasonStats(games, "postseason");
+  const jamboree = computeSeasonStats(games, "jamboree");
   const exhibitions = EXHIBITION_TYPES.map((type) => {
     const n = games.filter((g) => g.status === "completed" && g.game_type === type).length;
     return n > 0 ? `${n} ${GAME_TYPE_LABELS[type].toLowerCase()}${n === 1 ? "" : "s"}` : null;
@@ -58,7 +60,7 @@ export default async function SeasonDetailPage({
   const exportTitle = `${team.name} ${season.displayName}`;
   const safeBase = exportTitle.replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
   const exportOptions: SeasonExportOption[] = (
-    ["regular", "postseason", "full"] as SeasonScope[]
+    SEASON_SCOPES as SeasonScope[]
   ).map((scope) => ({
     scope,
     csv: generateSeasonCSV(team.name, computeSeasonStats(games, scope), {
@@ -106,6 +108,12 @@ export default async function SeasonDetailPage({
             <p className="mt-1 text-sm text-green-100">
               Postseason {postseason.wins}-{postseason.losses}
               {postseason.ties > 0 ? `-${postseason.ties}` : ""}
+            </p>
+          )}
+          {jamboree.gamesPlayed > 0 && (
+            <p className="mt-1 text-sm text-green-100">
+              Jamboree {jamboree.wins}-{jamboree.losses}
+              {jamboree.ties > 0 ? `-${jamboree.ties}` : ""}
             </p>
           )}
           {exhibitions.length > 0 && (

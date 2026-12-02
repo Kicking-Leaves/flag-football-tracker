@@ -11,7 +11,7 @@ export interface SeasonExportOption {
   games: number;
 }
 
-/** Download team + player stats for the regular season, postseason or full season. */
+/** Download team + player stats for the regular season, postseason, full season or jamborees. */
 export default function SeasonExport({
   options,
   title,
@@ -24,7 +24,7 @@ export default function SeasonExport({
 
   return (
     <div>
-      <div className="mb-4 grid grid-cols-3 gap-2">
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {options.map((o) => (
           <button
             key={o.scope}
@@ -57,7 +57,8 @@ export default function SeasonExport({
       )}
       <p className="mt-3 text-xs text-gray-500">
         Team and player stats. Full season is regular season plus postseason.
-        Scrimmages and jamborees aren&apos;t included; export one from its game page.
+        Jamboree totals the jamboree games on their own; they never count toward
+        the season. Scrimmages aren&apos;t included; export one from its game page.
       </p>
     </div>
   );

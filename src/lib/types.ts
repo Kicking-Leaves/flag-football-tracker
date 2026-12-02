@@ -128,16 +128,23 @@ export function countsForSeason(game: { game_type?: GameType | null }): boolean 
   return !isExhibition(game.game_type);
 }
 
-/** Which games a season export covers. "full" = regular season + postseason. */
-export type SeasonScope = "regular" | "postseason" | "full";
+/**
+ * Which games season stats cover. "full" = regular season + postseason.
+ * "jamboree" = jamboree games only, totalled on their own (they never count
+ * toward the other scopes).
+ */
+export type SeasonScope = "regular" | "postseason" | "full" | "jamboree";
+export const SEASON_SCOPES: readonly SeasonScope[] = ["regular", "postseason", "full", "jamboree"];
 export const SEASON_SCOPE_LABELS: Record<SeasonScope, string> = {
   regular: "Regular season",
   postseason: "Postseason",
   full: "Full season",
+  jamboree: "Jamboree",
 };
 
 export function inSeasonScope(game: { game_type?: GameType | null }, scope: SeasonScope): boolean {
   const type = game.game_type ?? "regular";
+  if (scope === "jamboree") return type === "jamboree";
   if (isExhibition(type)) return false;
   return scope === "full" || type === scope;
 }

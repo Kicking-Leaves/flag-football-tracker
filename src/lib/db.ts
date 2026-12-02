@@ -1166,8 +1166,9 @@ export function computePlayerSeasonStats(
  * every time — never accumulates incrementally. This replaces the fragile
  * add/subtract approach from app.jsx.
  *
- * Scrimmages never count. Pass a scope to total only the regular season or
- * only the postseason; the default ("full") counts both.
+ * Scrimmages never count. Pass a scope to total only the regular season,
+ * only the postseason, or only jamborees; the default ("full") counts the
+ * regular season and postseason.
  */
 export function computeSeasonStats(games: Game[], scope: SeasonScope = "full"): SeasonStats {
   const stats: SeasonStats = {
