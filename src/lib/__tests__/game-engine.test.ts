@@ -1109,3 +1109,23 @@ describe("field boundary clamping", () => {
     expect(next.lineOfScrimmage).toBe(0);
   });
 });
+
+describe("lost fumble returns", () => {
+  it("takes over where the ball came out, or where the return ended (12/1 Inglemoor play 10)", () => {
+    // Inglemoor 3rd & 6 at their 27, run for 0, fumble caught by Woodinville.
+    const s = makeGameState({ possession: "opponent", lineOfScrimmage: 27, firstDownTarget: 33, down: 3, yardsToGo: 6 });
+    const noReturn = addPlay(s, { possession: "opponent", playType: "run", yards: 0, fumble: "lost" });
+    expect(noReturn).toMatchObject({ possession: "team", lineOfScrimmage: 23, down: 1, yardsToGo: 10 });
+
+    const returned = addPlay(s, { possession: "opponent", playType: "run", yards: 0, fumble: "lost", returnSpot: 28 });
+    expect(returned).toMatchObject({ possession: "team", lineOfScrimmage: 28, down: 1, yardsToGo: 5 });
+    expect(returned.plays[0].returnSpot).toBe(28);
+
+    // Survives a replay; dropped when the fumble isn't lost.
+    const again = rebuildGame(returned, returned.plays);
+    expect(again.lineOfScrimmage).toBe(28);
+    const dead = addPlay(s, { possession: "opponent", playType: "run", yards: 2, fumble: "dead", returnSpot: 28 });
+    expect(dead.plays[0].returnSpot).toBeUndefined();
+    expect(dead).toMatchObject({ possession: "opponent", lineOfScrimmage: 29 });
+  });
+});

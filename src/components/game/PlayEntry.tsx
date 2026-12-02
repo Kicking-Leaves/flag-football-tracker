@@ -115,6 +115,11 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
   const [flags, setFlags] = useState<Flags>(initialFlags(initial, isOffense));
   const [returnTD, setReturnTD] = useState(Boolean(initial?.interceptionReturnTD));
   const [returnSpot, setReturnSpot] = useState(initial?.returnSpot ?? 20);
+  // Lost fumble returned: where the recovering team takes over, from its own
+  // goal line. Null = where the ball came out.
+  const [fumbleReturnSpot, setFumbleReturnSpot] = useState<number | null>(
+    initial?.fumble === "lost" && initial.returnSpot != null ? initial.returnSpot : null,
+  );
   /** A gain that reaches the line or the goal exactly, waiting for the scorer to confirm. */
   const [confirmReach, setConfirmReach] = useState<Reach | null>(null);
   const [lastPasser, setLastPasser] = useState("");
@@ -254,6 +259,7 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
       passDeflection: !isOffense && playType === "pass" && flags.passDeflection,
       ...(isSack ? { sack: true, sackType: flags.sack ?? "player" } : {}),
       ...(fumble ? { fumble } : {}),
+      ...(fumble === "lost" && fumbleReturnSpot != null ? { returnSpot: fumbleReturnSpot } : {}),
       passer: playType === "pass" ? players.passer || null : null,
       receiver: playType === "pass" && complete ? players.receiver || null : null,
       rusher: playType === "run" ? players.rusher || null : null,
@@ -284,6 +290,7 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
       defender2: "",
     });
     setSplit(false);
+    setFumbleReturnSpot(null);
     setFlags(isOffense ? offenseFlagDefaults : defenseFlagDefaults);
   }
 
@@ -512,9 +519,52 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
               </div>
               <p className="mt-2 text-xs text-amber-900">
                 {flags.fumble === "lost"
-                  ? "Caught before it hit the ground: change of possession where it was fumbled."
+                  ? "Caught before it hit the ground: change of possession."
                   : "The ball is dead where it was fumbled."}
               </p>
+              {flags.fumble === "lost" &&
+                (() => {
+                  // Where the ball came out, measured from the recovering team's goal line.
+                  const cameOut = Math.max(0, Math.min(49, 50 - Math.max(0, Math.min(50, state.lineOfScrimmage + yards))));
+                  const spot = fumbleReturnSpot ?? cameOut;
+                  const set = (v: number) => setFumbleReturnSpot(Math.max(0, Math.min(49, v)));
+                  return (
+                    <div className="mt-3">
+                      <p className="mb-1 text-sm font-bold text-amber-900">
+                        {isOffense ? "They take over at their own" : "We take over at our own"}
+                      </p>
+                      <div className="grid grid-cols-5 items-center gap-1.5">
+                        <button type="button" onClick={() => set(spot - 5)} className="rounded-lg bg-white py-2 font-bold">−5</button>
+                        <button type="button" onClick={() => set(spot - 1)} className="rounded-lg bg-white py-2 font-bold">−1</button>
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={49}
+                          value={spot}
+                          onChange={(e) => {
+                            const n = parseInt(e.target.value, 10);
+                            if (Number.isFinite(n)) set(n);
+                          }}
+                          aria-label="Takes over at"
+                          className="w-full rounded-lg border-2 px-1 py-1.5 text-center text-lg font-bold"
+                        />
+                        <button type="button" onClick={() => set(spot + 1)} className="rounded-lg bg-white py-2 font-bold">+1</button>
+                        <button type="button" onClick={() => set(spot + 5)} className="rounded-lg bg-white py-2 font-bold">+5</button>
+                      </div>
+                      <p className="mt-1 text-xs text-amber-900">
+                        {spot === cameOut
+                          ? `Where it came out (${isOffense ? "their" : "our"} ${cameOut}). Add a return with + .`
+                          : `Returned ${Math.abs(spot - cameOut)} yds ${spot > cameOut ? "" : "back "}from where it came out (${cameOut}).`}
+                        {fumbleReturnSpot != null && (
+                          <button type="button" onClick={() => setFumbleReturnSpot(null)} className="ml-2 underline">
+                            No return
+                          </button>
+                        )}
+                      </p>
+                    </div>
+                  );
+                })()}
             </div>
           )}
 

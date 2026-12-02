@@ -244,7 +244,13 @@ export function describeResult(
   if (p.playType === "pass" && !p.sack) parts.push(p.complete ? "Complete" : "Incomplete");
   if (isPlayerSack(p)) parts.push("Sack");
   if (p.interception) parts.push(p.interceptionReturnTD ? "Interception (returned for TD)" : "Interception");
-  if (p.fumble) parts.push(p.fumble === "lost" ? "Fumble, caught by defense" : "Fumble, dead at the spot");
+  if (p.fumble) {
+    parts.push(
+      p.fumble === "lost"
+        ? `Fumble, caught by defense${p.returnSpot != null ? ` (taken over at the ${p.returnSpot})` : ""}`
+        : "Fumble, dead at the spot",
+    );
+  }
   if (p.touchdown) parts.push("Touchdown");
   if (p.safety) parts.push("Safety");
   if (p.firstDown && !p.touchdown) parts.push("First down");
