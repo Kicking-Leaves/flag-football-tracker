@@ -64,8 +64,9 @@ export function estimatePlayMs(e: Play): number {
   else if (e.playType === "penalty") s = 4;
   else if (e.isPointAfter || e.isOvertimeConversion) s = e.attempt === 1 ? 4 : 5;
   else if (e.playType === "pass") {
+    // Incompletions: 5 s (the ball's in the air, then the whistle).
     if (e.interception) s = e.interceptionReturnTD ? 9 : 6;
-    else if (!e.complete) s = 4;
+    else if (!e.complete) s = 5;
     else s = 4 + gain * 0.18; // 5 yds ≈ 5 s, 25 yds ≈ 8.5 s
   } else if (e.playType === "run") s = 2.5 + gain * 0.2; // 1 yd ≈ 2.7 s, 25 yds ≈ 7.5 s
   else s = 5;

@@ -151,6 +151,22 @@ describe("addPlay — first-down progression", () => {
     expect(next.possession).toBe("opponent");
   });
 
+  it("turnover on downs flips the field: the other team starts from its own goal line", () => {
+    // 12/1 Inglemoor play 7: Woodinville 4th & 5 at 28, complete for 3 → ball at 31.
+    const state = makeGameState({ possession: "team", lineOfScrimmage: 28, firstDownTarget: 33, down: 4, yardsToGo: 5 });
+    const next = addPlay(state, passPlay(3));
+    expect(next.possession).toBe("opponent");
+    expect(next.down).toBe(1);
+    expect(next.lineOfScrimmage).toBe(19); // 50 − 31
+    expect(next.firstDownTarget).toBe(33);
+    expect(next.yardsToGo).toBe(14);
+    // Play 8: Inglemoor runs for 8 → 2nd & 6, not a first down.
+    const after = addPlay(next, opponentRunPlay(8));
+    expect(after.down).toBe(2);
+    expect(after.lineOfScrimmage).toBe(27);
+    expect(after.yardsToGo).toBe(6);
+  });
+
   it("4th down failure credits defense.turnoversOnDowns when opponent fails", () => {
     const state = makeGameState({
       possession: "opponent",
