@@ -124,6 +124,45 @@ export default async function TeamDashboardPage({
           )}
         </div>
 
+        <section className="mb-6">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-xl font-bold text-gray-800">Seasons</h2>
+          </div>
+
+          {seasonCards.length === 0 ? (
+            <div className="rounded-xl bg-white p-8 text-center shadow">
+              <p className="text-gray-500">
+                {isStaff
+                  ? "No seasons yet. Create one below to start tracking games."
+                  : "No seasons yet."}
+              </p>
+            </div>
+          ) : (
+            <ul className="space-y-3">
+              {seasonCards.map(({ season, stats, totalGames, completedExhibitions }) => (
+                <SeasonCard
+                  key={season.id}
+                  teamId={id}
+                  season={season}
+                  wins={stats.wins}
+                  losses={stats.losses}
+                  ties={stats.ties}
+                  gamesPlayed={stats.gamesPlayed}
+                  completedExhibitions={completedExhibitions}
+                  totalGames={totalGames}
+                  canManage={isStaff}
+                />
+              ))}
+            </ul>
+          )}
+
+          {isStaff && (
+            <div className="mt-4">
+              <NewSeasonForm teamId={id} existingYears={seasons.map((s) => s)} />
+            </div>
+          )}
+        </section>
+
         {showMyPlayers && (
           <MyPlayersCard
             teamId={id}
@@ -156,43 +195,6 @@ export default async function TeamDashboardPage({
             currentSchoolId={team.school_id ?? null}
           />
         )}
-
-        <section className="mb-6">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-xl font-bold text-gray-800">Seasons</h2>
-          </div>
-
-          {isStaff && (
-            <NewSeasonForm teamId={id} existingYears={seasons.map((s) => s)} />
-          )}
-
-          {seasonCards.length === 0 ? (
-            <div className="mt-4 rounded-xl bg-white p-8 text-center shadow">
-              <p className="text-gray-500">
-                {isStaff
-                  ? "No seasons yet. Create one above to start tracking games."
-                  : "No seasons yet."}
-              </p>
-            </div>
-          ) : (
-            <ul className="mt-4 space-y-3">
-              {seasonCards.map(({ season, stats, totalGames, completedExhibitions }) => (
-                <SeasonCard
-                  key={season.id}
-                  teamId={id}
-                  season={season}
-                  wins={stats.wins}
-                  losses={stats.losses}
-                  ties={stats.ties}
-                  gamesPlayed={stats.gamesPlayed}
-                  completedExhibitions={completedExhibitions}
-                  totalGames={totalGames}
-                  canManage={isStaff}
-                />
-              ))}
-            </ul>
-          )}
-        </section>
 
         {legacyGames.length > 0 && (
           <section className="rounded-2xl bg-yellow-50 p-5 shadow">
