@@ -20,7 +20,7 @@ import {
 } from "@/lib/permissions";
 
 /** Roles whose invite links default to "anyone with the link" (group chats). */
-const REUSABLE_BY_DEFAULT: TeamRole[] = ["player", "parent"];
+const REUSABLE_BY_DEFAULT: TeamRole[] = ["player", "parent", "fan"];
 
 function inviteUrl(id: string): string {
   return `${window.location.origin}/invite/${id}`;
@@ -130,6 +130,9 @@ export default function MembersManager({
       "Couldn't remove the member.",
     );
   }
+
+  const teamMembers = members.filter((m) => m.role !== "fan");
+  const fans = members.filter((m) => m.role === "fan");
 
   return (
     <>
@@ -247,55 +250,66 @@ export default function MembersManager({
 
       {/* Members */}
       <section className="rounded-2xl bg-white p-5 shadow-xl">
-        <h2 className="mb-3 text-lg font-bold text-gray-800">Members ({members.length})</h2>
+        <h2 className="mb-3 text-lg font-bold text-gray-800">Members ({teamMembers.length})</h2>
         <ul className="space-y-2">
-          {members.map((m) => {
-            const self = m.user_id === myUserId;
-            const manageable = canManageMember(myRole, m.role);
-            return (
-              <li key={m.user_id} className="rounded-xl bg-gray-50 p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="min-w-0 break-all text-sm font-semibold">
-                    {m.email}
-                    {self && <span className="ml-1 text-gray-500">(you)</span>}
-                  </p>
-                  <div className="flex items-center gap-2">
-                    {manageable ? (
-                      <select
-                        value={m.role}
-                        disabled={busy === `role:${m.user_id}`}
-                        onChange={(e) => handleRoleChange(m, e.target.value as TeamRole)}
-                        className="rounded-lg border-2 border-gray-300 px-2 py-1 text-sm font-semibold"
-                        aria-label={`Role for ${m.email}`}
-                      >
-                        {roles.map((r) => (
-                          <option key={r} value={r}>
-                            {ROLE_LABELS[r]}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <span className="rounded-full bg-gray-200 px-2 py-1 text-xs font-bold text-gray-700">
-                        {ROLE_LABELS[m.role]}
-                      </span>
-                    )}
-                    {(manageable || self) && (
-                      <button
-                        type="button"
-                        disabled={busy === `remove:${m.user_id}`}
-                        onClick={() => handleRemove(m)}
-                        className="rounded-lg bg-red-100 px-3 py-1.5 text-sm font-bold text-red-700 disabled:opacity-50"
-                      >
-                        {self ? "Leave" : "Remove"}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </li>
-            );
-          })}
+          {teamMembers.map(renderMember)}
         </ul>
+        {fans.length > 0 && (
+          <>
+            <h2 className="mt-6 mb-1 text-lg font-bold text-gray-800">Fans ({fans.length})</h2>
+            <p className="mb-3 text-sm text-gray-500">
+              Following the team: they see games, stats and film but aren&apos;t linked to players.
+            </p>
+            <ul className="space-y-2">{fans.map(renderMember)}</ul>
+          </>
+        )}
       </section>
     </>
   );
+
+  function renderMember(m: (typeof members)[number]) {
+    const self = m.user_id === myUserId;
+    const manageable = canManageMember(myRole, m.role);
+    return (
+      <li key={m.user_id} className="rounded-xl bg-gray-50 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="min-w-0 break-all text-sm font-semibold">
+            {m.email}
+            {self && <span className="ml-1 text-gray-500">(you)</span>}
+          </p>
+          <div className="flex items-center gap-2">
+            {manageable ? (
+              <select
+                value={m.role}
+                disabled={busy === `role:${m.user_id}`}
+                onChange={(e) => handleRoleChange(m, e.target.value as TeamRole)}
+                className="rounded-lg border-2 border-gray-300 px-2 py-1 text-sm font-semibold"
+                aria-label={`Role for ${m.email}`}
+              >
+                {roles.map((r) => (
+                  <option key={r} value={r}>
+                    {ROLE_LABELS[r]}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="rounded-full bg-gray-200 px-2 py-1 text-xs font-bold text-gray-700">
+                {ROLE_LABELS[m.role]}
+              </span>
+            )}
+            {(manageable || self) && (
+              <button
+                type="button"
+                disabled={busy === `remove:${m.user_id}`}
+                onClick={() => handleRemove(m)}
+                className="rounded-lg bg-red-100 px-3 py-1.5 text-sm font-bold text-red-700 disabled:opacity-50"
+              >
+                {self ? "Leave" : "Remove"}
+              </button>
+            )}
+          </div>
+        </div>
+      </li>
+    );
+  }
 }

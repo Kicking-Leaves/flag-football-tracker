@@ -5,13 +5,25 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { removeMember } from "@/lib/db";
 
-export default function LeaveTeamButton({ teamId, userId }: { teamId: string; userId: string }) {
+export default function LeaveTeamButton({
+  teamId,
+  userId,
+  fan = false,
+}: {
+  teamId: string;
+  userId: string;
+  /** Fans unfollow, and can follow again from the home page. */
+  fan?: boolean;
+}) {
   const router = useRouter();
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function leave() {
-    if (!confirm("Leave this team? You'll need a new invite to rejoin.")) return;
+    const question = fan
+      ? "Unfollow this team? You can follow it again from the home page."
+      : "Leave this team? You'll need a new invite to rejoin.";
+    if (!confirm(question)) return;
     setLeaving(true);
     setError(null);
     try {
@@ -32,7 +44,7 @@ export default function LeaveTeamButton({ teamId, userId }: { teamId: string; us
         disabled={leaving}
         className="text-sm font-semibold text-gray-500 underline disabled:opacity-50"
       >
-        {leaving ? "Leaving…" : "Leave team"}
+        {leaving ? (fan ? "Unfollowing…" : "Leaving…") : fan ? "Unfollow team" : "Leave team"}
       </button>
       {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
     </>

@@ -326,19 +326,21 @@ function AccountDetail({
                   Remove
                 </button>
               </div>
-              <TeamPlayerLinks
-                role={t.role}
-                roster={rosters.filter((p) => p.team_id === t.team_id)}
-                links={links.filter((l) => l.team_id === t.team_id)}
-                busy={busy}
-                onLink={(playerId, relation, label) =>
-                  run(`Linked to ${label}.`, () => adminLinkPlayer(supabase, a.user_id, playerId, relation))
-                }
-                onUnlink={(linkId, label) => {
-                  if (!confirm(`Unlink ${label} from ${a.email}?`)) return;
-                  void run(`Unlinked ${label}.`, () => adminUnlinkPlayer(supabase, linkId));
-                }}
-              />
+              {t.role !== "fan" && (
+                <TeamPlayerLinks
+                  role={t.role}
+                  roster={rosters.filter((p) => p.team_id === t.team_id)}
+                  links={links.filter((l) => l.team_id === t.team_id)}
+                  busy={busy}
+                  onLink={(playerId, relation, label) =>
+                    run(`Linked to ${label}.`, () => adminLinkPlayer(supabase, a.user_id, playerId, relation))
+                  }
+                  onUnlink={(linkId, label) => {
+                    if (!confirm(`Unlink ${label} from ${a.email}?`)) return;
+                    void run(`Unlinked ${label}.`, () => adminUnlinkPlayer(supabase, linkId));
+                  }}
+                />
+              )}
             </li>
           ))}
         </ul>

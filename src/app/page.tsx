@@ -8,11 +8,13 @@ import {
   getMyTeamRoles,
   getTeams,
   getAllMyPlayerLinks,
+  getFollowableTeams,
   getPlayer,
 } from "@/lib/db";
 import { playerLabel } from "@/lib/types";
 import { ROLE_LABELS } from "@/lib/permissions";
 import LogoutButton from "./logout-button";
+import FollowTeamsCard from "./FollowTeamsCard";
 import FeedbackButton from "@/components/feedback/FeedbackButton";
 import { newFeedbackCount } from "@/lib/feedback";
 import { isSiteAdmin, pendingAccountCount } from "@/lib/admin";
@@ -40,6 +42,7 @@ export default async function Home() {
   // contribute to the headline number.
   // "My player" shortcuts under each team card.
   const myLinks = await getAllMyPlayerLinks(supabase, user.id).catch(() => []);
+  const followable = await getFollowableTeams(supabase).catch(() => []);
   const myPlayers = (
     await Promise.all(
       myLinks.map(async (l) => {
@@ -168,6 +171,8 @@ export default async function Home() {
             ))}
           </div>
         )}
+
+        {followable.length > 0 && <FollowTeamsCard teams={followable} />}
       </div>
     </main>
   );
