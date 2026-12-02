@@ -6,9 +6,9 @@
 -- directly (status 'approved'). Links only personalize the app (a "My player"
 -- shortcut); they don't change what anyone can see.
 --
--- Links are to one roster entry (one team, one season). The app follows the
--- entry's athlete (rr_players.athlete_id) to the same person on the school's
--- other teams and seasons, so a link carries over once teams share a school.
+-- Links are to one roster entry (one team, one season), so a new season
+-- needs a new link. The player page already shows the same athlete on the
+-- school's other teams (rr_players.athlete_id).
 --
 -- Shared database: rr_ prefix, no "if not exists".
 
