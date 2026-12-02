@@ -207,6 +207,8 @@ export function describePlayType(p: Play): string {
       return "Overtime";
     case "score_adjustment":
       return "Score change";
+    case "spot_adjustment":
+      return "Spot change";
     default:
       return p.playType;
   }
@@ -222,6 +224,11 @@ export function describeResult(
   }
   if (p.playType === "half_end") return `${side(p.possession)} receives`;
   if (p.playType === "overtime_start") return `${side(p.possession)} goes first`;
+  if (p.playType === "spot_adjustment") {
+    const togo = (p.firstDownTarget ?? 0) >= 50 ? "goal" : String(p.yardsToGo);
+    const nth = ["1st", "2nd", "3rd", "4th"][Math.max(0, Math.min(3, p.down - 1))];
+    return `${side(p.possession)} ball, ${nth} & ${togo}, ball on ${p.lineOfScrimmage}`;
+  }
   if (p.playType === "score_adjustment") {
     const pts = p.points ?? 0;
     return `${side(p.possession)} ${pts >= 0 ? "+" : ""}${pts}`;

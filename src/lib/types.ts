@@ -253,11 +253,12 @@ export type FumbleResult = "dead" | "lost";
 
 /**
  * Log entries that aren't snaps: end of the 1st half (possession = who
- * receives), start of overtime (possession = first offense) and manual score
- * changes (possession = side, points = amount). Kept in the log so a game can
+ * receives), start of overtime (possession = first offense), manual score
+ * changes (possession = side, points = amount) and manual spot changes
+ * (possession, down, lineOfScrimmage and firstDownTarget = the new spot). Kept in the log so a game can
  * be rebuilt from it after edits.
  */
-export type MarkerType = "half_end" | "overtime_start" | "score_adjustment";
+export type MarkerType = "half_end" | "overtime_start" | "score_adjustment" | "spot_adjustment";
 
 export interface Play {
   id: number;
@@ -302,7 +303,8 @@ export interface Play {
   /** Period the play was recorded in. */
   half?: 1 | 2 | "OT";
 
-  // Pre-play snapshot (for undo + display).
+  // Pre-play snapshot (for undo + display). On a spot_adjustment these are
+  // the spot it sets instead.
   down: number;
   yardsToGo: number;
   lineOfScrimmage: number;

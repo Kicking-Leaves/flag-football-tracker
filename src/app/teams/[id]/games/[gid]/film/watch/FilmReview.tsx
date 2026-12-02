@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import ScorebugBar, { SCOREBUG_POSITIONS, type ScorebugPosition } from "@/components/overlay/ScorebugBar";
 import { describePlayType, describeResult } from "@/lib/csv";
 import type { GameState } from "@/lib/types";
+import { isMarker } from "@/lib/game-engine";
 import {
   buildClipItems,
   buildPlayItems,
@@ -97,7 +98,7 @@ export default function FilmReview(props: Props) {
   const clipItems = useMemo(() => buildClipItems(clips), [clips]);
   const timeline = useMemo(() => scorebugTimeline(state, teamName, opponentName), [state, teamName, opponentName]);
   const untimed = useMemo(
-    () => plays.filter((p) => !["half_end", "overtime_start", "score_adjustment"].includes(p.playType)).length - playItems.length,
+    () => plays.filter((p) => !isMarker(p)).length - playItems.length,
     [plays, playItems],
   );
 

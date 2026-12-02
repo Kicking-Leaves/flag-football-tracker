@@ -34,6 +34,7 @@ export type GameAction =
       type: "ADJUST_SCORE";
       payload: { team: Possession; amount: number };
     }
+  | { type: "SET_SPOT"; payload: engine.SpotData }
   | { type: "UNDO_LAST_PLAY" }
   | { type: "REPLACE_ENTRIES"; payload: Play[] }
   | { type: "LOAD_GAME"; payload: GameState };
@@ -70,6 +71,8 @@ function reducer(state: GameState, action: GameAction): GameState {
         action.payload.team,
         action.payload.amount,
       );
+    case "SET_SPOT":
+      return engine.setSpot(state, action.payload);
     case "UNDO_LAST_PLAY":
       return engine.undoLastPlay(state);
     case "REPLACE_ENTRIES":
@@ -161,6 +164,11 @@ export function useGameReducer(
       dispatch({ type: "ADJUST_SCORE", payload: { team, amount } }),
     [],
   );
+  /** Fix the ball, down and spot by hand. */
+  const setSpot = useCallback(
+    (payload: engine.SpotData) => dispatch({ type: "SET_SPOT", payload }),
+    [],
+  );
   const undoLastPlay = useCallback(
     () => dispatch({ type: "UNDO_LAST_PLAY" }),
     [],
@@ -189,6 +197,7 @@ export function useGameReducer(
     markCompleted,
     reopenGame,
     adjustScore,
+    setSpot,
     undoLastPlay,
     replaceEntries,
     loadGame,
