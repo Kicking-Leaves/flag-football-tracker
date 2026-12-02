@@ -487,10 +487,13 @@ export default function FilmReview(props: Props) {
   const selectedPlay = selected?.kind === "play" ? selected : null;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
       {/* ---------- Video ---------- */}
-      <div className="space-y-3">
-        <div className="sticky top-0 z-20 -mx-3 bg-gray-950 px-3 pb-2 sm:static sm:mx-0 sm:px-0">
+      <div className="min-w-0 space-y-3">
+        {/* Video, cameras and skip buttons stay pinned at the top while the
+            plays, clip and download panels scroll underneath (not on short
+            laptop screens, where the pinned video would leave no room). */}
+        <div className="sticky top-0 z-20 -mx-3 space-y-2 bg-gray-950 px-3 pt-1 pb-2 shadow-[0_8px_12px_-8px_rgba(0,0,0,0.8)] sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0 [@media(min-width:1024px)_and_(max-height:799px)]:static">
           <div ref={stageRef} className="relative overflow-hidden rounded-lg bg-black" style={{ containerType: "inline-size" }}>
             <video
               key={camera.id}
@@ -535,51 +538,74 @@ export default function FilmReview(props: Props) {
               <div className="absolute top-0 h-3 w-0.5 bg-blue-400" style={{ left: `${(time / durationS) * 100}%` }} />
             </div>
           )}
-        </div>
 
-        {/* Cameras */}
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {cameras.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => switchCamera(c.id)}
-              className={`flex shrink-0 items-center gap-2 rounded-lg border px-2 py-1.5 text-sm ${
-                c.id === camera.id ? "border-blue-400 bg-blue-950" : "border-gray-700 bg-gray-900 hover:border-gray-500"
-              }`}
-            >
-              {c.thumbUrl && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={c.thumbUrl} alt="" className="h-8 w-14 rounded object-cover" />
-              )}
-              {c.name}
-            </button>
-          ))}
-        </div>
+          {/* Cameras */}
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {cameras.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => switchCamera(c.id)}
+                className={`flex shrink-0 items-center gap-2 rounded-lg border px-2.5 py-1 text-sm sm:px-2 sm:py-1.5 ${
+                  c.id === camera.id ? "border-blue-400 bg-blue-950" : "border-gray-700 bg-gray-900 hover:border-gray-500"
+                }`}
+              >
+                {c.thumbUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={c.thumbUrl} alt="" className="hidden h-8 w-14 rounded object-cover sm:block" />
+                )}
+                {c.name}
+              </button>
+            ))}
+          </div>
 
-        {/* Skip back / ahead */}
-        <div className="grid grid-cols-6 gap-1 text-sm font-semibold">
-          {SKIPS.map((d) => (
+          {/* Skip back / ahead */}
+          <div className="grid grid-cols-6 gap-1 text-sm font-semibold">
+            {SKIPS.map((d) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => skip(d)}
+                aria-label={d < 0 ? `Back ${-d} seconds` : `Ahead ${d} seconds`}
+                className="rounded bg-gray-800 py-2 tabular-nums hover:bg-gray-700 active:bg-gray-600"
+              >
+                {d < 0 ? `« ${-d}s` : `${d}s »`}
+              </button>
+            ))}
+          </div>
+
+          {/* Now playing, with previous / next play */}
+          <div className="flex items-center gap-2 text-sm">
             <button
-              key={d}
               type="button"
-              onClick={() => skip(d)}
-              aria-label={d < 0 ? `Back ${-d} seconds` : `Ahead ${d} seconds`}
-              className="rounded bg-gray-800 py-2 tabular-nums hover:bg-gray-700 active:bg-gray-600"
+              onClick={() => step(-1)}
+              className="shrink-0 rounded bg-gray-800 px-3 py-1.5 hover:bg-gray-700"
+              aria-label="Previous play"
             >
-              {d < 0 ? `« ${-d}s` : `${d}s »`}
+              ← Prev
             </button>
-          ))}
+            <p className="min-w-0 flex-1 truncate text-center text-gray-300">
+              {wholeGame
+                ? "Whole game"
+                : selected
+                  ? selected.kind === "play"
+                    ? `${selected.label}${selected.touchdown ? " · TD" : ""}${selected.turnover ? " · TO" : ""}`
+                    : selected.title
+                  : "Pick a play below"}
+            </p>
+            <button
+              type="button"
+              onClick={() => step(1)}
+              className="shrink-0 rounded bg-gray-800 px-3 py-1.5 hover:bg-gray-700"
+              aria-label="Next play"
+            >
+              Next →
+            </button>
+          </div>
         </div>
 
         {/* Controls */}
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <button type="button" onClick={() => step(-1)} className="rounded bg-gray-800 px-3 py-1.5 hover:bg-gray-700">
-            ← Prev
-          </button>
-          <button type="button" onClick={() => step(1)} className="rounded bg-gray-800 px-3 py-1.5 hover:bg-gray-700">
-            Next →
-          </button>
           <label className="flex items-center gap-1.5 rounded bg-gray-800 px-3 py-1.5">
             <input type="checkbox" checked={loop} onChange={(e) => setLoop(e.target.checked)} disabled={wholeGame} />
             Loop play
@@ -843,7 +869,7 @@ export default function FilmReview(props: Props) {
       </div>
 
       {/* ---------- Play list ---------- */}
-      <div className="space-y-3">
+      <div className="min-w-0 space-y-3">
         <div className="flex flex-wrap gap-1.5 text-sm">
           {FILTERS.map((f) => (
             <button
@@ -859,18 +885,18 @@ export default function FilmReview(props: Props) {
         </div>
         {filter !== "clips" && (
           <div className="grid grid-cols-3 gap-1.5 text-sm">
-            <select value={half} onChange={(e) => setHalf(e.target.value as typeof half)} className="rounded bg-gray-800 px-2 py-1.5">
+            <select value={half} onChange={(e) => setHalf(e.target.value as typeof half)} className="w-full min-w-0 rounded bg-gray-800 px-2 py-1.5">
               <option value="all">Both halves</option>
               <option value="1">1st half</option>
               <option value="2">2nd half</option>
               <option value="OT">Overtime</option>
             </select>
-            <select value={side} onChange={(e) => setSide(e.target.value as typeof side)} className="rounded bg-gray-800 px-2 py-1.5">
+            <select value={side} onChange={(e) => setSide(e.target.value as typeof side)} className="w-full min-w-0 rounded bg-gray-800 px-2 py-1.5">
               <option value="all">Both sides</option>
               <option value="team">{teamName} offense</option>
               <option value="opponent">{teamName} defense</option>
             </select>
-            <select value={player} onChange={(e) => setPlayer(e.target.value)} className="rounded bg-gray-800 px-2 py-1.5">
+            <select value={player} onChange={(e) => setPlayer(e.target.value)} className="w-full min-w-0 rounded bg-gray-800 px-2 py-1.5">
               <option value="">All players</option>
               {playersInGame.map((id) => (
                 <option key={id} value={id}>
@@ -878,12 +904,12 @@ export default function FilmReview(props: Props) {
                 </option>
               ))}
             </select>
-            <select value={playType} onChange={(e) => setPlayType(e.target.value as typeof playType)} className="rounded bg-gray-800 px-2 py-1.5">
+            <select value={playType} onChange={(e) => setPlayType(e.target.value as typeof playType)} className="w-full min-w-0 rounded bg-gray-800 px-2 py-1.5">
               <option value="all">All play types</option>
               <option value="pass">Pass</option>
               <option value="run">Run</option>
             </select>
-            <select value={down} onChange={(e) => setDown(e.target.value as typeof down)} className="rounded bg-gray-800 px-2 py-1.5">
+            <select value={down} onChange={(e) => setDown(e.target.value as typeof down)} className="w-full min-w-0 rounded bg-gray-800 px-2 py-1.5">
               <option value="all">All downs</option>
               <option value="1">1st down</option>
               <option value="2">2nd down</option>
@@ -908,7 +934,7 @@ export default function FilmReview(props: Props) {
           </div>
         )}
 
-        <ol className="max-h-[70vh] space-y-1 overflow-y-auto pr-1">
+        <ol className="space-y-1 lg:max-h-[70vh] lg:overflow-y-auto lg:pr-1">
           {visible.length === 0 && (
             <li className="rounded bg-gray-900 p-3 text-sm text-gray-400">
               {filter === "clips" ? "No clips yet." : "No plays match."}

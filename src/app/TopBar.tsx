@@ -60,15 +60,20 @@ export default function TopBar() {
   }
 
   const layout = layoutFor(pathname);
-  const chip =
-    "shrink-0 rounded-md border border-gray-300 bg-white/70 px-2 py-0.5 font-bold text-gray-700 hover:bg-white sm:rounded-lg sm:px-3 sm:py-1.5";
+  // Film review is a dark page.
+  const dark = /^\/teams\/[^/]+\/games\/[^/]+\/film\/watch\/?$/.test(pathname);
+  const chip = `shrink-0 rounded-md border px-2 py-0.5 font-bold sm:rounded-lg sm:px-3 sm:py-1.5 ${
+    dark
+      ? "border-gray-700 bg-gray-900 text-gray-200 hover:bg-gray-800"
+      : "border-gray-300 bg-white/70 text-gray-700 hover:bg-white"
+  }`;
   return (
     // Lined up with the page's content column (pages differ in width and padding).
     // Sits on the body's background, the same one the pages use (the stream
     // overlay forces its own background transparent).
-    <div className={`w-full pt-3 sm:pt-4 ${layout.outer}`}>
+    <div className={`w-full pt-3 sm:pt-4 ${layout.outer} ${dark ? "bg-gray-950" : ""}`}>
       <div
-        className={`mx-auto flex ${layout.width} ${layout.inner} items-center justify-end gap-2 text-xs text-gray-500 sm:gap-3 sm:text-sm`}
+        className={`mx-auto flex ${layout.width} ${layout.inner} items-center justify-end gap-2 text-xs sm:gap-3 sm:text-sm ${dark ? "text-gray-400" : "text-gray-500"}`}
       >
         <span className="min-w-0 truncate">{email}</span>
         {admin && (
