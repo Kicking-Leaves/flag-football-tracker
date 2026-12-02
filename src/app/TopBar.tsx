@@ -86,7 +86,7 @@ export default function TopBar() {
           <Link
             href="/admin/feedback"
             className="shrink-0 rounded-full bg-blue-600 px-2 py-0.5 font-bold text-white sm:px-3 sm:py-1"
-            title={`${admin.feedback} new feedback`}
+            title={`${admin.feedback} new in the feedback inbox`}
           >
             {admin.feedback} new
           </Link>
