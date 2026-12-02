@@ -103,7 +103,8 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
   const isOffense = state.possession === "team";
   const editing = Boolean(initial);
   const [playType, setPlayType] = useState<PlayType>(initialPlayType(initial));
-  const [yards, setYards] = useState(initial?.yards ?? 0);
+  // A touchdown whose yards the engine worked out edits as 0 (keep it worked out).
+  const [yards, setYards] = useState(initial?.yardsAuto ? 0 : (initial?.yards ?? 0));
   const [players, setPlayers] = useState<Players>({
     passer: initial?.passer ?? "",
     receiver: initial?.receiver ?? "",
@@ -431,6 +432,11 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
           <p className="mb-3 text-sm font-bold text-gray-600">
             YARDS{flags.fumble && canFumble ? " (to where the ball was fumbled)" : ""}
           </p>
+          {flags.touchdown && !isSack && (
+            <p className="-mt-2 mb-3 text-xs text-gray-500">
+              Touchdown: leave at 0 to use the distance to the end zone ({Math.max(0, 50 - state.lineOfScrimmage)} yds).
+            </p>
+          )}
           <div className="mb-4 flex items-center gap-2">
             <button type="button" onClick={() => quickYards(-5)} className="flex-shrink-0 rounded-xl bg-red-500 px-4 py-3 font-bold text-white">
               -5

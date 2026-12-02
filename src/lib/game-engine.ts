@@ -274,6 +274,9 @@ export function flagPullCredits(p: Pick<Play, "defender" | "defender2">): [strin
 export function addPlay(state: GameState, input: PlayData): GameState {
   const g = clone(state);
   const playData = normalizePlayData(input);
+  // A touchdown logged without yards covers the distance to the end zone.
+  const yardsAuto = Boolean(playData.touchdown && !playData.sack && playData.yards === 0);
+  if (yardsAuto) playData.yards = Math.max(0, FIELD_MAX - g.lineOfScrimmage);
   const coverageSack = isCoverageSack(playData);
   const playerSack = isPlayerSack(playData);
 
@@ -290,6 +293,7 @@ export function addPlay(state: GameState, input: PlayData): GameState {
     ...playData,
     ...stateBeforePlay,
     ...recordMeta(g, input.snapAt),
+    ...(yardsAuto ? { yardsAuto: true } : {}),
   };
   g.plays.push(play);
 
@@ -841,7 +845,8 @@ function playDataFrom(e: Play, possession: Possession): PlayData {
   return {
     possession,
     playType: e.playType as PlayData["playType"],
-    yards: e.yards ?? 0,
+    // Calculated touchdown yards are worked out again from the replayed spot.
+    yards: e.yardsAuto ? 0 : (e.yards ?? 0),
     complete: e.complete,
     firstDown: calledFirstDown(e),
     touchdown: e.touchdown,
