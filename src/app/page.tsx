@@ -75,13 +75,14 @@ export default async function Home() {
                 Signed in as {user.email}
               </p>
             </div>
-            <div className="flex flex-col items-end gap-2">
-              <LogoutButton />
-              <FeedbackButton className="rounded border border-white/60 px-4 py-2 text-sm font-medium" />
+            {/* Same-width buttons, centered, stacked on the right. */}
+            <div className="flex w-36 shrink-0 flex-col items-stretch gap-2 sm:w-44">
+              <LogoutButton className="rounded border border-white/60 px-4 py-2 text-center text-sm font-medium" />
+              <FeedbackButton className="rounded border border-white/60 px-4 py-2 text-center text-sm font-medium" />
               {siteAdmin && (
                 <Link
                   href={pending ? "/admin?status=pending" : "/admin"}
-                  className="rounded border border-white/60 px-4 py-2 text-sm font-medium"
+                  className="rounded border border-white/60 px-4 py-2 text-center text-sm font-medium"
                 >
                   Site admin{pending ? ` (${pending} pending)` : ""}
                 </Link>
@@ -89,7 +90,7 @@ export default async function Home() {
               {siteAdmin && newFeedback > 0 && (
                 <Link
                   href="/admin/feedback"
-                  className="rounded border border-white/60 px-4 py-2 text-sm font-medium"
+                  className="rounded border border-white/60 px-4 py-2 text-center text-sm font-medium"
                 >
                   Feedback ({newFeedback} new)
                 </Link>
