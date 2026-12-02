@@ -167,8 +167,8 @@ export function localIsoTimestamp(date: Date = new Date()): string {
 }
 
 /** Recording metadata stamped on every play row. */
-function recordMeta(g: GameState): Pick<Play, "recordedAt" | "half"> {
-  return { recordedAt: localIsoTimestamp(), half: g.half };
+function recordMeta(g: GameState, snapAt?: string): Pick<Play, "recordedAt" | "half" | "snapAt"> {
+  return { recordedAt: localIsoTimestamp(), half: g.half, ...(snapAt ? { snapAt } : {}) };
 }
 
 function clone<T>(state: T): T {
@@ -286,7 +286,7 @@ export function addPlay(state: GameState, input: PlayData): GameState {
     id: Date.now(),
     ...playData,
     ...stateBeforePlay,
-    ...recordMeta(g),
+    ...recordMeta(g, input.snapAt),
   };
   g.plays.push(play);
 
@@ -454,7 +454,7 @@ export function recordPointAfter(state: GameState, data: PointAfterData): GameSt
   }
 
   g.plays.push({
-    ...recordMeta(g),
+    ...recordMeta(g, data.snapAt),
     id: Date.now(),
     playType: "point_after",
     possession: g.possession,
@@ -513,7 +513,7 @@ export function recordPenalty(state: GameState, data: PenaltyData): GameState {
   // Else replay the down (no change to down number).
 
   g.plays.push({
-    ...recordMeta(g),
+    ...recordMeta(g, data.snapAt),
     id: Date.now(),
     playType: "penalty",
     possession: offense,
@@ -610,7 +610,7 @@ export function handleOvertimeConversion(
   }
 
   g.plays.push({
-    ...recordMeta(g),
+    ...recordMeta(g, data.snapAt),
     id: Date.now(),
     playType: "point_after",
     possession: g.possession,
@@ -850,8 +850,9 @@ function isSnap(e: Play): boolean {
 function keepIdentity(g: GameState, e: Play): void {
   const i = g.plays.length - 1;
   if (i < 0) return;
-  g.plays[i] = { ...g.plays[i], id: e.id, recordedAt: e.recordedAt };
+  g.plays[i] = { ...g.plays[i], id: e.id, recordedAt: e.recordedAt, snapAt: e.snapAt };
   if (!e.recordedAt) delete g.plays[i].recordedAt;
+  if (!e.snapAt) delete g.plays[i].snapAt;
 }
 
 /**

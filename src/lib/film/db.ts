@@ -8,7 +8,6 @@ import {
   type FilmExport,
   type FilmWatch,
 } from "./types";
-import { DEFAULT_POST_ROLL_S, DEFAULT_PRE_ROLL_S } from "./sync";
 
 const CAMERA_COLUMNS =
   "id, game_id, team_id, name, position, source, drive_file_id, source_name, size_bytes, " +
@@ -207,21 +206,4 @@ export async function getFilmExports(supabase: SupabaseClient, gameId: string): 
     .limit(100);
   if (error) throw error;
   return (data ?? []) as FilmExport[];
-}
-
-/** The team's play window: seconds before and after a play's logged time. */
-export async function getTeamPlayWindow(
-  supabase: SupabaseClient,
-  teamId: string,
-): Promise<{ preRollS: number; postRollS: number }> {
-  const { data, error } = await supabase
-    .from("rr_teams")
-    .select("film_pre_roll_s, film_post_roll_s")
-    .eq("id", teamId)
-    .maybeSingle();
-  if (error) throw error;
-  return {
-    preRollS: data?.film_pre_roll_s ?? DEFAULT_PRE_ROLL_S,
-    postRollS: data?.film_post_roll_s ?? DEFAULT_POST_ROLL_S,
-  };
 }

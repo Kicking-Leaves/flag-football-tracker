@@ -307,6 +307,11 @@ export interface Play {
    * video. Absent on plays recorded before timestamps existed.
    */
   recordedAt?: string;
+  /**
+   * When the scorer tapped Log Snap before recording this entry, in the same
+   * format as recordedAt. Film windows start just before it.
+   */
+  snapAt?: string;
   /** Period the play was recorded in. */
   half?: 1 | 2 | "OT";
 
@@ -409,6 +414,8 @@ export interface PlayData {
   rusher?: string | null;
   defender?: string | null;
   defender2?: string | null;
+  /** Log Snap time (see Play.snapAt). */
+  snapAt?: string;
 }
 
 /**
@@ -424,6 +431,7 @@ export interface PointAfterData {
   passer?: string | null;
   receiver?: string | null;
   rusher?: string | null;
+  snapAt?: string;
 }
 
 export interface PenaltyData {
@@ -433,11 +441,13 @@ export interface PenaltyData {
   automaticFirstDown?: boolean;
   penaltyCode?: string;
   penaltyName?: string;
+  snapAt?: string;
 }
 
 export interface OTConversionData {
   type: TryPoints;
   success: boolean;
+  snapAt?: string;
 }
 
 // ---------- Helper / DTO types ----------

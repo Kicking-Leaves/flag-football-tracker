@@ -17,7 +17,8 @@ import OvertimeConversionEntry from "@/components/game/OvertimeConversionEntry";
 import InGameStatsPanel from "@/components/game/InGameStatsPanel";
 import PlayByPlay from "@/components/game/PlayByPlay";
 import SpotEditor from "@/components/game/SpotEditor";
-import { awaitingPointAfter, lastScoringCheckEntry } from "@/lib/game-engine";
+import LogSnap from "@/components/game/LogSnap";
+import { awaitingPointAfter, lastScoringCheckEntry, localIsoTimestamp } from "@/lib/game-engine";
 import type { GameState, Possession } from "@/lib/types";
 
 interface GameTrackerProps {
@@ -75,6 +76,13 @@ export default function GameTracker({
   const [showStatsPanel, setShowStatsPanel] = useState(false);
   const [showPlays, setShowPlays] = useState(false);
   const [showSpot, setShowSpot] = useState(false);
+  // Log Snap: saved with the next play, try or penalty, then cleared.
+  const [snapAt, setSnapAt] = useState<string | null>(null);
+  function takeSnap(): { snapAt?: string } {
+    const s = snapAt;
+    setSnapAt(null);
+    return s ? { snapAt: s } : {};
+  }
 
   // Active mode resolves to pointAfter if a TD just happened.
   const activeMode: Mode = needsPointAfter ? "pointAfter" : mode;
@@ -179,6 +187,14 @@ export default function GameTracker({
           />
         )}
 
+        {!state.completed && !state.awaitingOvertimeSetup && !state.awaitingInterceptionInfo && (
+          <LogSnap
+            snapAt={snapAt}
+            onLog={() => setSnapAt(localIsoTimestamp())}
+            onClear={() => setSnapAt(null)}
+          />
+        )}
+
         {/* Overtime conversion is its own input mode. */}
         {state.awaitingOvertimeConversion ? (
           <OvertimeConversionEntry
@@ -187,7 +203,7 @@ export default function GameTracker({
             possession={state.possession}
             round={state.overtimeRound}
             onSubmit={(data) => {
-              game.handleOTConversion(data);
+              game.handleOTConversion({ ...data, ...takeSnap() });
               backToTop();
               if (state.completed) {
                 router.push(`/teams/${teamId}/games/${gameId}/stats`);
@@ -274,7 +290,7 @@ export default function GameTracker({
                 state={state}
                 roster={roster}
                 onSubmit={(play) => {
-                  game.addPlay(play);
+                  game.addPlay({ ...play, ...takeSnap() });
                   backToTop();
                 }}
               />
@@ -284,7 +300,7 @@ export default function GameTracker({
                 scoringTeam={possessionAtTD}
                 roster={roster}
                 onSubmit={(data) => {
-                  game.recordPointAfter(data);
+                  game.recordPointAfter({ ...data, ...takeSnap() });
                   setMode("normal");
                   backToTop();
                 }}
@@ -294,7 +310,7 @@ export default function GameTracker({
               <PenaltyEntry
                 lineOfScrimmage={state.lineOfScrimmage}
                 onSubmit={(data) => {
-                  game.recordPenalty(data);
+                  game.recordPenalty({ ...data, ...takeSnap() });
                   setMode("normal");
                   backToTop();
                 }}
