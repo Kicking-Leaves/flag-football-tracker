@@ -57,7 +57,12 @@ export default async function TeamDashboardPage({
     seasons.map(async (s) => {
       const games = await getGames(supabase, id, s.id);
       const stats = computeSeasonStats(games);
-      return { season: s, stats, totalGames: games.length };
+      return {
+        season: s,
+        stats,
+        totalGames: games.length,
+        completedGames: games.filter((g) => g.status === "completed").length,
+      };
     }),
   );
 
@@ -118,7 +123,7 @@ export default async function TeamDashboardPage({
             </div>
           ) : (
             <ul className="mt-4 space-y-3">
-              {seasonCards.map(({ season, stats, totalGames }) => (
+              {seasonCards.map(({ season, stats, totalGames, completedGames }) => (
                 <SeasonCard
                   key={season.id}
                   teamId={id}
@@ -127,6 +132,7 @@ export default async function TeamDashboardPage({
                   losses={stats.losses}
                   ties={stats.ties}
                   gamesPlayed={stats.gamesPlayed}
+                  completedGames={completedGames}
                   totalGames={totalGames}
                   canManage={isStaff}
                 />
@@ -165,6 +171,8 @@ interface SeasonCardProps {
   losses: number;
   ties: number;
   gamesPlayed: number;
+  /** Every finished game, including scrimmages and jamborees. */
+  completedGames: number;
   totalGames: number;
   canManage: boolean;
 }
@@ -176,6 +184,7 @@ function SeasonCard({
   losses,
   ties,
   gamesPlayed,
+  completedGames,
   totalGames,
   canManage,
 }: SeasonCardProps) {
@@ -203,7 +212,7 @@ function SeasonCard({
             </div>
             <p className="mt-1 text-sm text-gray-500">
               {totalGames} {totalGames === 1 ? "game" : "games"} ·{" "}
-              {gamesPlayed} completed
+              {completedGames} completed
             </p>
           </div>
           {record && (

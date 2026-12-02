@@ -51,7 +51,9 @@ export default function SchoolPicker({
       setEditing(false);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save school");
+      // Supabase errors are plain objects with a message, not Error instances.
+      const message = (err as { message?: unknown } | null)?.message;
+      setError(typeof message === "string" && message ? message : "Failed to save school");
     } finally {
       setSaving(false);
     }
