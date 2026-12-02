@@ -7,7 +7,10 @@ import {
   getGames,
   getMyTeamRoles,
   getTeams,
+  getAllMyPlayerLinks,
+  getPlayer,
 } from "@/lib/db";
+import { playerLabel } from "@/lib/types";
 import { ROLE_LABELS } from "@/lib/permissions";
 import LogoutButton from "./logout-button";
 import { isSiteAdmin, pendingAccountCount } from "@/lib/admin";
@@ -31,6 +34,17 @@ export default async function Home() {
   // For each team, pull the active season's games to surface a record summary.
   // Teams with no active season fall back to "all games" so legacy rows still
   // contribute to the headline number.
+  // "My player" shortcuts under each team card.
+  const myLinks = await getAllMyPlayerLinks(supabase, user.id).catch(() => []);
+  const myPlayers = (
+    await Promise.all(
+      myLinks.map(async (l) => {
+        const p = await getPlayer(supabase, l.player_id).catch(() => null);
+        return p ? { teamId: l.team_id, playerId: p.id, label: playerLabel(p), self: l.relation === "self" } : null;
+      }),
+    )
+  ).filter((x): x is NonNullable<typeof x> => x !== null);
+
   const teamCards = await Promise.all(
     teams.map(async (t) => {
       const active = await getActiveSeason(supabase, t.id);
@@ -88,8 +102,8 @@ export default async function Home() {
         ) : (
           <div className="space-y-4">
             {teamCards.map(({ team, activeSeason, season, role }) => (
+              <div key={team.id}>
               <Link
-                key={team.id}
                 href={`/teams/${team.id}`}
                 className="block rounded-xl bg-white p-6 shadow-lg transition hover:shadow-xl"
               >
@@ -122,6 +136,22 @@ export default async function Home() {
                   </div>
                 </div>
               </Link>
+              {myPlayers.some((m) => m.teamId === team.id) && (
+                <div className="mt-2 flex flex-wrap gap-2 pl-2">
+                  {myPlayers
+                    .filter((m) => m.teamId === team.id)
+                    .map((m) => (
+                      <Link
+                        key={m.playerId}
+                        href={`/teams/${team.id}/players/${m.playerId}`}
+                        className="rounded-full bg-gradient-to-r from-green-500 to-blue-500 px-4 py-2 text-sm font-bold text-white shadow"
+                      >
+                        {m.self ? "Me" : "My player"}: {m.label} →
+                      </Link>
+                    ))}
+                </div>
+              )}
+              </div>
             ))}
           </div>
         )}

@@ -1267,3 +1267,97 @@ export function computeSeasonStats(games: Game[], scope: SeasonScope = "full"): 
 
   return stats;
 }
+
+// ---------- "My player" links ----------
+
+export type PlayerLinkRelation = "parent" | "self";
+
+export interface PlayerLink {
+  id: string;
+  player_id: string;
+  team_id: string;
+  user_id: string;
+  relation: PlayerLinkRelation;
+  status: "pending" | "approved";
+  created_at: string;
+}
+
+const PLAYER_LINK_SELECT = "id, player_id, team_id, user_id, relation, status, created_at";
+
+/** Your own links on a team (pending and approved). */
+export async function getMyPlayerLinks(
+  supabase: SupabaseClient,
+  teamId: string,
+  userId: string,
+): Promise<PlayerLink[]> {
+  const { data, error } = await supabase
+    .from("rr_player_links")
+    .select(PLAYER_LINK_SELECT)
+    .eq("team_id", teamId)
+    .eq("user_id", userId)
+    .order("created_at");
+  if (error) throw error;
+  return (data ?? []) as PlayerLink[];
+}
+
+/** Your approved links on every team, for the home page. */
+export async function getAllMyPlayerLinks(supabase: SupabaseClient, userId: string): Promise<PlayerLink[]> {
+  const { data, error } = await supabase
+    .from("rr_player_links")
+    .select(PLAYER_LINK_SELECT)
+    .eq("user_id", userId)
+    .eq("status", "approved");
+  if (error) throw error;
+  return (data ?? []) as PlayerLink[];
+}
+
+/** Every link on a team (admins and coaches). */
+export async function getTeamPlayerLinks(supabase: SupabaseClient, teamId: string): Promise<PlayerLink[]> {
+  const { data, error } = await supabase
+    .from("rr_player_links")
+    .select(PLAYER_LINK_SELECT)
+    .eq("team_id", teamId)
+    .order("created_at");
+  if (error) throw error;
+  return (data ?? []) as PlayerLink[];
+}
+
+/**
+ * Link an account to a roster entry. A parent or player asking for their own
+ * link gets "pending"; admins and coaches link directly ("approved").
+ */
+export async function addPlayerLink(
+  supabase: SupabaseClient,
+  link: { playerId: string; userId: string; relation: PlayerLinkRelation; approved: boolean },
+): Promise<PlayerLink> {
+  const { data, error } = await supabase
+    .from("rr_player_links")
+    .insert({
+      player_id: link.playerId,
+      user_id: link.userId,
+      relation: link.relation,
+      status: link.approved ? "approved" : "pending",
+    })
+    .select(PLAYER_LINK_SELECT)
+    .single();
+  if (error) {
+    if (error.code === "23505") throw new Error("That player is already linked to this account.");
+    throw error;
+  }
+  return data as PlayerLink;
+}
+
+export async function approvePlayerLink(supabase: SupabaseClient, linkId: string): Promise<void> {
+  const { data, error } = await supabase
+    .from("rr_player_links")
+    .update({ status: "approved" })
+    .eq("id", linkId)
+    .select("id");
+  if (error) throw error;
+  if (!data?.length) throw new Error("Only admins and coaches can approve.");
+}
+
+export async function removePlayerLink(supabase: SupabaseClient, linkId: string): Promise<void> {
+  const { error } = await supabase.from("rr_player_links").delete().eq("id", linkId);
+  if (error) throw error;
+}

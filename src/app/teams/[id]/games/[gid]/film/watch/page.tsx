@@ -16,10 +16,14 @@ const VIDEO_LINK_MINUTES = 12 * 60;
 
 export default async function WatchFilmPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string; gid: string }>;
+  searchParams: Promise<{ play?: string; player?: string }>;
 }) {
   const { id: teamId, gid: gameId } = await params;
+  const query = await searchParams;
+  const initialPlayId = query.play && /^\d+$/.test(query.play) ? Number(query.play) : null;
   const supabase = await createClient();
   const {
     data: { user },
@@ -109,6 +113,8 @@ export default async function WatchFilmPage({
             playerNames={playerNames}
             canSync={can(role, "manageTeam")}
             canClip={can(role, "scoreGame")}
+            initialPlayId={initialPlayId}
+            initialPlayer={query.player && playerNames[query.player] ? query.player : null}
           />
         )}
       </div>
