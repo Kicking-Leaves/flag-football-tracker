@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addPlay, endHalf } from "../game-engine";
+import { addPlay, endHalf, markGameCompleted, rebuildGame } from "../game-engine";
 import { playerPlays, rolesOnPlay } from "../player-plays";
 import type { Play } from "../types";
 import { makeGameState } from "./helpers";
@@ -33,5 +33,28 @@ describe("plays a player was in", () => {
     expect(plays[1].roles).toEqual(["Flag pull"]);
     expect(plays.every((p) => p.timed)).toBe(true);
     expect(playerPlays(g, "nobody")).toEqual([]);
+  });
+
+  it("follows edits: changing who caught a pass moves the stats and the play", () => {
+    const roster = [
+      { id: "qb", name: "Q", number: "1" },
+      { id: "wr", name: "W", number: "2" },
+      { id: "te", name: "T", number: "3" },
+    ];
+    let g = makeGameState({ possession: "team", roster });
+    g = addPlay(g, { possession: "team", playType: "pass", yards: 9, complete: true, passer: "qb", receiver: "wr" });
+    g = markGameCompleted(g);
+    expect(g.playerStats.wr.offense.receptions).toBe(1);
+
+    // Edit the logged play after the game (play-by-play edit → rebuild).
+    const edited = g.plays.map((e) => (e.receiver === "wr" ? { ...e, receiver: "te" } : e));
+    const after = rebuildGame(g, edited);
+    expect(after.completed).toBe(true);
+    expect(after.playerStats.wr.offense.receptions).toBe(0);
+    expect(after.playerStats.te.offense.receptions).toBe(1);
+    expect(after.playerStats.te.offense.receivingYards).toBe(9);
+    expect(after.playerStats.qb.offense.completions).toBe(1);
+    expect(playerPlays(after, "wr")).toEqual([]);
+    expect(playerPlays(after, "te").map((p) => p.roles)).toEqual([["Caught it"]]);
   });
 });

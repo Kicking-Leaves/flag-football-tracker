@@ -50,12 +50,29 @@ function addStats(into: PlayerStats, from: PlayerStats): void {
 }
 
 /**
- * Walk every completed non-scrimmage game and accumulate stats for any
- * playerStats entry whose name+number matches. Returns the aggregated PlayerStats and the
+ * This player's stat line in a game: by roster id (this entry, or the same
+ * athlete's entries in other seasons), else by name and number for games
+ * logged before roster ids.
+ */
+function lineFor(
+  stats: Record<string, PlayerStats> | undefined,
+  ids: Set<string>,
+  name: string,
+  number: string,
+): PlayerStats | undefined {
+  if (!stats) return undefined;
+  for (const [id, ps] of Object.entries(stats)) if (ids.has(id)) return ps;
+  return Object.entries(stats).find(([, ps]) => ps.name === name && ps.number === number)?.[1];
+}
+
+/**
+ * Walk every completed game that counts toward the season and accumulate this
+ * player's stats (see lineFor). Returns the aggregated PlayerStats and the
  * matching games (for per-season breakdowns).
  */
 function aggregateCareer(
   games: Game[],
+  ids: Set<string>,
   name: string,
   number: string,
 ): { total: PlayerStats; matchedGames: Game[] } {
@@ -66,9 +83,7 @@ function aggregateCareer(
     if (g.status !== "completed" || !countsForSeason(g)) continue;
     const gd = g.game_data;
     if (!gd?.playerStats) continue;
-    const match = Object.values(playerStatsWithDerived(gd)).find(
-      (ps) => ps.name === name && ps.number === number,
-    );
+    const match = lineFor(playerStatsWithDerived(gd), ids, name, number);
     if (!match) continue;
     matchedGames.push(g);
     total.offense.passAttempts += match.offense.passAttempts ?? 0;
@@ -127,9 +142,16 @@ export default async function PlayerStatsPage({
     player.number,
   );
 
-  // Career stats (across every season on this team, matched by name+number).
+  // Same athlete on the school's teams (e.g. JV and Varsity, other seasons).
+  const athleteEntries: RosterEntryWithTeam[] = player.athlete_id
+    ? await getRosterEntriesForAthletes(supabase, [player.athlete_id])
+    : [];
+  // Career stats across every season on this team: this roster entry and the
+  // same athlete's entries in other seasons, so a new number doesn't split it.
+  const careerIds = new Set([player.id, ...athleteEntries.filter((e) => e.team_id === teamId).map((e) => e.id)]);
   const { total: careerTotal, matchedGames } = aggregateCareer(
     allGames,
+    careerIds,
     player.name,
     player.number,
   );
@@ -154,9 +176,7 @@ export default async function PlayerStatsPage({
     }
     const bucket = seasonBuckets.get(key)!;
     bucket.games.push(g);
-    const ps = Object.values(g.game_data?.playerStats ?? {}).find(
-      (p) => p.name === player.name && p.number === player.number,
-    );
+    const ps = lineFor(g.game_data?.playerStats, careerIds, player.name, player.number);
     if (!ps) continue;
     bucket.total.offense.passAttempts += ps.offense.passAttempts ?? 0;
     bucket.total.offense.completions += ps.offense.completions ?? 0;
@@ -187,9 +207,6 @@ export default async function PlayerStatsPage({
 
   // Same athlete on the school's other teams (e.g. JV and Varsity): per-entry
   // stats plus a combined total. Attribution is by roster-entry id, exact.
-  const athleteEntries: RosterEntryWithTeam[] = player.athlete_id
-    ? await getRosterEntriesForAthletes(supabase, [player.athlete_id])
-    : [];
   const onOtherTeams = athleteEntries.some((e) => e.team_id !== teamId);
   const school =
     onOtherTeams && team.school_id ? await getSchool(supabase, team.school_id) : null;
