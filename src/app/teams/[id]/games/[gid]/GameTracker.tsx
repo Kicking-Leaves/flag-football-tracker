@@ -25,6 +25,8 @@ interface GameTrackerProps {
   teamId: string;
   gameId: string;
   teamName: string;
+  /** The game's season page (or the team page for games without one). */
+  backHref: string;
   opponentName: string;
   gameDate: string;
   overlayToken: string | null;
@@ -42,6 +44,7 @@ export default function GameTracker({
   teamId,
   gameId,
   teamName,
+  backHref,
   opponentName,
   overlayToken,
   teamOverlayToken,
@@ -111,7 +114,7 @@ export default function GameTracker({
   async function handleDeleteGame() {
     try {
       await deleteGame(supabase, gameId);
-      router.push(`/teams/${teamId}`);
+      router.push(backHref);
       router.refresh();
     } catch (err) {
       console.error(err);
@@ -141,7 +144,7 @@ export default function GameTracker({
       <div className="mx-auto max-w-2xl p-4">
         <div className="mb-3 flex items-center justify-between">
           <Link
-            href={`/teams/${teamId}`}
+            href={backHref}
             className="text-sm text-blue-600 underline"
           >
             ← {teamName}
