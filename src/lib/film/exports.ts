@@ -41,7 +41,11 @@ function canonical(value: unknown): string {
   );
 }
 
-export async function requestExport(access: GameAccess, req: ExportRequest): Promise<FilmExport> {
+/** The cut, and whether an existing one was reused. */
+export async function requestExport(
+  access: GameAccess,
+  req: ExportRequest,
+): Promise<FilmExport & { reused: boolean }> {
   const { supabase } = access;
   const { camera } = req;
   if (camera.status !== "ready" || !camera.original_path) {
@@ -101,7 +105,7 @@ export async function requestExport(access: GameAccess, req: ExportRequest): Pro
     const row: Record<string, unknown> = { ...reuse };
     delete row.overlay_segments;
     delete row.updated_at;
-    return row as unknown as FilmExport;
+    return { ...(row as unknown as FilmExport), reused: true };
   }
 
   const { count, error: countError } = await supabase
@@ -136,5 +140,5 @@ export async function requestExport(access: GameAccess, req: ExportRequest): Pro
   if (insertError) throw insertError;
 
   await startFilmJob("export", created.id);
-  return created as FilmExport;
+  return { ...(created as FilmExport), reused: false };
 }

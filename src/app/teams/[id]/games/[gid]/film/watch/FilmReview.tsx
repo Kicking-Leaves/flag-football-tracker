@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { track } from "@/lib/activity";
 import ScorebugBar, { SCOREBUG_POSITIONS, type ScorebugPosition } from "@/components/overlay/ScorebugBar";
 import { describePlayType, describeResult } from "@/lib/csv";
 import type { GameState, Play } from "@/lib/types";
@@ -215,6 +216,11 @@ export default function FilmReview(props: Props) {
     setSelectedKey(item.key);
     setWholeGame(false);
     setMessage(null);
+    void track("film_play", {
+      teamId: props.teamId,
+      gameId: props.gameId,
+      detail: { item: item.kind, camera: camera.name },
+    });
     if (base === null || !onCamera(camera, base, item.startAt, item.endAt)) {
       setMessage(`${camera.name} didn't record this one. Try another camera.`);
       return;

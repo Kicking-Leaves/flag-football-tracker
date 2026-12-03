@@ -21,6 +21,6 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/film/watch
     if (body.active) await runWatcherNow().catch((err) => console.error(err));
     return Response.json({ watch });
   } catch (err) {
-    return filmErrorResponse(err);
+    return filmErrorResponse(err, "/api/film/watches/[id]");
   }
 }

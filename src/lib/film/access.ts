@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getMyTeamRole } from "@/lib/db";
 import { can, type TeamRole } from "@/lib/permissions";
 import { FilmError } from "./server";
+import { logServerError } from "@/lib/activity-server";
 
 export interface GameAccess {
   supabase: SupabaseClient;
@@ -40,9 +41,10 @@ export function requireManage(access: GameAccess) {
 }
 
 /** Turns thrown errors into JSON responses. */
-export function filmErrorResponse(err: unknown): Response {
+export function filmErrorResponse(err: unknown, where?: string): Response {
   if (err instanceof FilmError) return Response.json({ error: err.message }, { status: err.status });
   console.error(err);
+  void logServerError(err, { path: where ?? "/api/film", where: "film api" });
   const message = err instanceof Error ? err.message : "Something went wrong.";
   return Response.json({ error: message }, { status: 500 });
 }

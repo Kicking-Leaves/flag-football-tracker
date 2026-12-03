@@ -17,7 +17,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/film/games/
     ]);
     return Response.json({ cameras: await toCameraViews(cameras), watches });
   } catch (err) {
-    return filmErrorResponse(err);
+    return filmErrorResponse(err, "/api/film/games/[gid]/cameras");
   }
 }
 
@@ -63,6 +63,6 @@ export async function POST(request: Request, ctx: RouteContext<"/api/film/games/
     if (failed.length === created.length) throw new FilmError("Couldn't start the import. Please try again.", 502);
     return Response.json({ started: created.length - failed.length, failed });
   } catch (err) {
-    return filmErrorResponse(err);
+    return filmErrorResponse(err, "/api/film/games/[gid]/cameras");
   }
 }

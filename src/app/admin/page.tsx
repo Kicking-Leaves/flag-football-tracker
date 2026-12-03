@@ -49,6 +49,12 @@ export default async function AdminPage({
               Feedback inbox{newFeedback ? ` (${newFeedback} new)` : ""}
             </Link>
             <Link
+              href="/admin/service"
+              className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white shadow"
+            >
+              Service dashboard
+            </Link>
+            <Link
               href="/admin/audit"
               className="rounded-xl bg-gray-800 px-4 py-2 text-sm font-bold text-white shadow"
             >

@@ -2,6 +2,7 @@ import { filmErrorResponse, UUID_RE } from "@/lib/film/access";
 import { FilmError, signedReadUrl } from "@/lib/film/server";
 import { EXPORT_COLUMNS, type FilmExport } from "@/lib/film/types";
 import { createClient } from "@/lib/supabase/server";
+import { trackServer } from "@/lib/activity-server";
 
 /**
  * GET → a download cut's status. With ?download=1 and the cut ready, redirects
@@ -25,10 +26,14 @@ export async function GET(request: Request, ctx: RouteContext<"/api/film/exports
       if (row.status !== "ready" || !path) throw new FilmError("This download isn't ready yet.", 409);
       if (Date.parse(row.expires_at) < Date.now()) throw new FilmError("This download has expired. Make it again.", 410);
       const url = await signedReadUrl(path, { teamId, gameId: row.game_id }, { minutes: 60, downloadName: row.file_name });
+      await trackServer(supabase, "film_download", {
+        path: `/teams/${teamId}/games/${row.game_id}/film/watch`,
+        detail: { export_id: id, size_bytes: row.size_bytes ?? null },
+      });
       return Response.redirect(url, 302);
     }
     return Response.json({ export: row });
   } catch (err) {
-    return filmErrorResponse(err);
+    return filmErrorResponse(err, "/api/film/exports/[id]");
   }
 }

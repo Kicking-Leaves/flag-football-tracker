@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { track } from "@/lib/activity";
 import { safeNextPath } from "@/lib/permissions";
 import PasswordInput from "@/components/auth/PasswordInput";
 
@@ -51,6 +52,7 @@ export default function LoginPage() {
       return;
     }
 
+    await track("login", { path: "/auth/login", detail: { method: "password" } });
     router.push(next);
     router.refresh();
   }
