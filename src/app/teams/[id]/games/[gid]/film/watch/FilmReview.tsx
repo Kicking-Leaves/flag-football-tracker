@@ -524,28 +524,30 @@ export default function FilmReview(props: Props) {
             )}
           </div>
 
-          {/* Play markers along the whole game */}
-          {base !== null && (
-            <div className="relative mt-1 h-3 rounded bg-gray-800" aria-hidden>
-              {playItems.map((p) => {
+          {/* Play markers along the whole game; hover or drag to see the time, tap to jump */}
+          {base !== null && durationS > 0 && (
+            <Scrubber
+              durationS={durationS}
+              time={time}
+              markers={playItems.flatMap((p) => {
                 const s = toVideo(p.loggedAt);
-                if (s < 0 || s > durationS) return null;
-                return (
-                  <button
-                    key={p.key}
-                    type="button"
-                    tabIndex={-1}
-                    onClick={() => select(p)}
-                    title={p.label}
-                    className={`absolute top-0 h-3 w-[3px] -translate-x-1/2 ${
-                      p.touchdown ? "bg-amber-400" : p.turnover ? "bg-red-500" : "bg-gray-400"
-                    } ${p.key === selectedKey ? "ring-2 ring-white" : ""}`}
-                    style={{ left: `${(s / durationS) * 100}%` }}
-                  />
-                );
+                return s < 0 || s > durationS ? [] : [{ item: p, seconds: s }];
               })}
-              <div className="absolute top-0 h-3 w-0.5 bg-blue-400" style={{ left: `${(time / durationS) * 100}%` }} />
-            </div>
+              selectedKey={selectedKey}
+              describeAt={(s) => {
+                if (base === null) return null;
+                return scorebugAt(timeline, wallAtVideo(camera, base, s)).periodLabel;
+              }}
+              onSelect={(p) => select(p)}
+              onSeek={(s) => {
+                const v = videoRef.current;
+                // Looping a play would snap straight back; scrubbing out of it means look around.
+                if (loop && !wholeGame && selected && base !== null) {
+                  if (s < toVideo(selected.startAt) || s > toVideo(selected.endAt)) setLoop(false);
+                }
+                seekTo(s, v ? !v.paused : false);
+              }}
+            />
           )}
 
           {/* Cameras */}
@@ -1078,4 +1080,148 @@ function saveExport(id: string) {
   document.body.appendChild(a);
   a.click();
   a.remove();
+}
+
+interface ScrubMarker {
+  item: FilmPlayItem;
+  seconds: number;
+}
+
+/**
+ * The whole game as a strip of play markers. Hovering (or dragging a finger)
+ * shows the time there and the play under the pointer; a tap on a marker
+ * opens that play, anywhere else jumps the video there.
+ */
+function Scrubber({
+  durationS,
+  time,
+  markers,
+  selectedKey,
+  describeAt,
+  onSelect,
+  onSeek,
+}: {
+  durationS: number;
+  time: number;
+  markers: ScrubMarker[];
+  selectedKey: string | null;
+  describeAt: (seconds: number) => string | null;
+  onSelect: (item: FilmPlayItem) => void;
+  onSeek: (seconds: number) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [hover, setHover] = useState<{ x: number; width: number; dragging?: boolean } | null>(null);
+  const drag = useRef<{ moved: boolean; startX: number } | null>(null);
+
+  const secondsAt = (x: number, width: number) => Math.min(Math.max(0, x / width), 1) * durationS;
+  const point = (e: React.PointerEvent) => {
+    const r = ref.current!.getBoundingClientRect();
+    return { x: Math.min(Math.max(0, e.clientX - r.left), r.width), width: r.width };
+  };
+  // The marker within 6px of the pointer, if any.
+  const markerNear = (x: number, width: number) => {
+    let best: ScrubMarker | null = null;
+    let bestD = 6;
+    for (const m of markers) {
+      const d = Math.abs((m.seconds / durationS) * width - x);
+      if (d <= bestD) {
+        best = m;
+        bestD = d;
+      }
+    }
+    return best;
+  };
+
+  // While dragging, follow the pointer exactly; otherwise snap to a marker under it.
+  const near = hover && !hover.dragging ? markerNear(hover.x, hover.width) : null;
+  const hoverS = !hover ? 0 : near ? near.seconds : secondsAt(hover.x, hover.width);
+  const detail = !hover ? null : near ? near.item.label : describeAt(hoverS);
+
+  return (
+    <div
+      ref={ref}
+      role="slider"
+      tabIndex={0}
+      aria-label="Game timeline"
+      aria-valuemin={0}
+      aria-valuemax={Math.round(durationS)}
+      aria-valuenow={Math.round(time)}
+      aria-valuetext={clock(time)}
+      className="relative mt-1 cursor-pointer touch-none py-1.5 outline-none select-none focus-visible:ring-2 focus-visible:ring-blue-400"
+      onPointerMove={(e) => {
+        const p = point(e);
+        const d = drag.current;
+        if (d && Math.abs(e.clientX - d.startX) > 4) d.moved = true;
+        setHover({ ...p, dragging: d?.moved });
+        if (d?.moved) onSeek(secondsAt(p.x, p.width));
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType === "mouse" && !drag.current) setHover(null);
+      }}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = { moved: false, startX: e.clientX };
+        setHover(point(e));
+      }}
+      onPointerUp={(e) => {
+        const d = drag.current;
+        drag.current = null;
+        const p = point(e);
+        if (d && !d.moved) {
+          const m = markerNear(p.x, p.width);
+          if (m) onSelect(m.item);
+          else onSeek(secondsAt(p.x, p.width));
+        }
+        // Fingers don't hover: hide the label once lifted.
+        if (e.pointerType !== "mouse") setHover(null);
+        else setHover(p);
+      }}
+      onPointerCancel={() => {
+        drag.current = null;
+        setHover(null);
+      }}
+      onKeyDown={(e) => {
+        const step = e.shiftKey ? 30 : 5;
+        if (e.key === "ArrowLeft") onSeek(Math.max(0, time - step));
+        else if (e.key === "ArrowRight") onSeek(Math.min(durationS, time + step));
+        else if (e.key === "Home") onSeek(0);
+        else if (e.key === "End") onSeek(durationS);
+        else return;
+        e.preventDefault();
+      }}
+    >
+      <div className="relative h-3 rounded bg-gray-800">
+        {/* Played so far */}
+        <div className="absolute inset-y-0 left-0 rounded-l bg-gray-700" style={{ width: `${(time / durationS) * 100}%` }} />
+        {markers.map(({ item: p, seconds }) => (
+          <div
+            key={p.key}
+            className={`absolute top-0 h-3 w-[3px] -translate-x-1/2 ${
+              p.touchdown ? "bg-amber-400" : p.turnover ? "bg-red-500" : "bg-gray-400"
+            } ${p.key === selectedKey || p.key === near?.item.key ? "ring-2 ring-white" : ""}`}
+            style={{ left: `${(seconds / durationS) * 100}%` }}
+          />
+        ))}
+        {hover && (
+          <div
+            className="pointer-events-none absolute top-0 h-3 w-px bg-white/70"
+            style={{ left: `${(hoverS / durationS) * 100}%` }}
+          />
+        )}
+        <div className="absolute top-0 h-3 w-0.5 bg-blue-400" style={{ left: `${(time / durationS) * 100}%` }} />
+      </div>
+      {hover && (
+        <div
+          className="pointer-events-none absolute bottom-full z-30 mb-1 max-w-[16rem] -translate-x-1/2 rounded-md bg-gray-900/95 px-2 py-1 text-center text-xs whitespace-nowrap shadow-lg ring-1 ring-gray-700"
+          style={{
+            left: `clamp(4.5rem, ${(hoverS / durationS) * 100}%, calc(100% - 4.5rem))`,
+          }}
+        >
+          <div className="font-bold text-white tabular-nums">{clock(hoverS)}</div>
+          {detail && <div className="truncate text-gray-300">{detail}</div>}
+        </div>
+      )}
+    </div>
+  );
 }
