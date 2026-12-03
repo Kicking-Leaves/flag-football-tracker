@@ -493,9 +493,12 @@ export default function FilmReview(props: Props) {
   const selectedPlay = selected?.kind === "play" ? selected : null;
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      {/* ---------- Video ---------- */}
-      <div className="min-w-0 space-y-3">
+    <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-4">
+      {/* ---------- Video ----------
+          Below lg this column dissolves into the page's one-column grid
+          (display: contents), so the pinned block sticks for the whole page,
+          play list included, instead of only while this column is in view. */}
+      <div className="min-w-0 max-lg:contents lg:space-y-3">
         {/* Video, cameras and skip buttons stay pinned at the top while the
             plays, clip and download panels scroll underneath (not on short
             laptop screens, where the pinned video would leave no room). */}
