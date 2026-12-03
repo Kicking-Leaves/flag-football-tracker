@@ -33,7 +33,7 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/film/camer
     await renameFilmCamera(access.supabase, id, name);
     return Response.json({ ok: true });
   } catch (err) {
-    return filmErrorResponse(err);
+    return filmErrorResponse(err, "/api/film/cameras/[id]");
   }
 }
 
@@ -54,6 +54,6 @@ export async function DELETE(_request: Request, ctx: RouteContext<"/api/film/cam
     await deleteFilmCameraRow(access.supabase, id);
     return Response.json({ ok: true });
   } catch (err) {
-    return filmErrorResponse(err);
+    return filmErrorResponse(err, "/api/film/cameras/[id]");
   }
 }

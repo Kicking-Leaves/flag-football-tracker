@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
+import { track } from "@/lib/activity";
 import { emailRedirectPath } from "@/lib/permissions";
 
 /**
@@ -62,6 +63,7 @@ export default function ConfirmPage() {
       setLoading(false);
       return;
     }
+    await track("login", { path: "/auth/confirm", detail: { method: type === "recovery" ? "reset link" : "email link" } });
     const dest =
       type === "recovery"
         ? "/auth/reset-password"

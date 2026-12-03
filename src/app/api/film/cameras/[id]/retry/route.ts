@@ -16,6 +16,6 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/film/camer
     await startFilmJob(camera.original_path ? "process" : "import", camera.id);
     return Response.json({ ok: true });
   } catch (err) {
-    return filmErrorResponse(err);
+    return filmErrorResponse(err, "/api/film/cameras/[id]/retry");
   }
 }

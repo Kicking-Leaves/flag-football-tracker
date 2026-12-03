@@ -10,6 +10,6 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/film/games/
     const access = await gameAccess(gid);
     return Response.json({ exports: await getFilmExports(access.supabase, gid) });
   } catch (err) {
-    return filmErrorResponse(err);
+    return filmErrorResponse(err, "/api/film/games/[gid]/exports");
   }
 }

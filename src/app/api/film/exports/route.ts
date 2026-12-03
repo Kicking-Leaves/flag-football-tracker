@@ -4,6 +4,7 @@ import { getFilmCamera } from "@/lib/film/db";
 import { requestExport } from "@/lib/film/exports";
 import { FilmError } from "@/lib/film/server";
 import { createClient } from "@/lib/supabase/server";
+import { trackServer } from "@/lib/activity-server";
 
 /**
  * POST { cameraId, playId? | clipId?, overlay } → a download cut of that play
@@ -31,8 +32,13 @@ export async function POST(request: Request) {
       overlay: Boolean(body.overlay),
       position: isScorebugPosition(body.position) ? body.position : "bottom-left",
     });
-    return Response.json({ export: created });
+    const { reused, ...row } = created;
+    await trackServer(access.supabase, "clip_request", {
+      path: `/teams/${access.game.team_id}/games/${access.game.id}/film/watch`,
+      detail: { reused, overlay: Boolean(body.overlay), item: body.clipId ? "clip" : "play" },
+    });
+    return Response.json({ export: row });
   } catch (err) {
-    return filmErrorResponse(err);
+    return filmErrorResponse(err, "/api/film/exports");
   }
 }

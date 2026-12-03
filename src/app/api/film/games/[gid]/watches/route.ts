@@ -20,6 +20,6 @@ export async function POST(request: Request, ctx: RouteContext<"/api/film/games/
     await runWatcherNow().catch((err) => console.error(err));
     return Response.json({ watches: await getFilmWatches(access.supabase, gid) });
   } catch (err) {
-    return filmErrorResponse(err);
+    return filmErrorResponse(err, "/api/film/games/[gid]/watches");
   }
 }

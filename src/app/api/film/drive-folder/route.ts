@@ -20,6 +20,6 @@ export async function POST(request: Request) {
     const files = await listDriveFolder(folderId, imported);
     return Response.json({ folderName: folder.name, files });
   } catch (err) {
-    return filmErrorResponse(err);
+    return filmErrorResponse(err, "/api/film/drive-folder");
   }
 }

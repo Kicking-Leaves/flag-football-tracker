@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { safeNextPath } from "@/lib/permissions";
+import { trackServer } from "@/lib/activity-server";
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
@@ -13,6 +14,10 @@ export async function GET(request: Request) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
+      await trackServer(supabase, "login", {
+        path: "/auth/callback",
+        detail: { method: next === "/auth/reset-password" ? "reset link" : "google or email link" },
+      });
       return NextResponse.redirect(`${origin}${next}`);
     }
   }
