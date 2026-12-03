@@ -54,19 +54,35 @@ export default function AccountsAdmin({
   const [siteAdminsOnly, setSiteAdminsOnly] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
 
+  // Each account's linked players, by team, for the list rows (and search).
+  const playerById = new Map(rosters.map((p) => [p.player_id, p]));
+  const linkedPlayers = (userId: string, team: string) =>
+    playerLinks
+      .filter((l) => l.user_id === userId && l.team_id === team)
+      .map((l) => {
+        const p = playerById.get(l.player_id);
+        return { id: l.id, label: p ? playerLabel(p) : "a past season's player", pending: l.status === "pending" };
+      });
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const byId = new Map(rosters.map((p) => [p.player_id, p.name]));
+    const playerNames = (userId: string) =>
+      playerLinks
+        .filter((l) => l.user_id === userId)
+        .map((l) => byId.get(l.player_id) ?? "")
+        .join(" ");
     return accounts.filter((a) => {
       if (status !== "all" && a.status !== status) return false;
       if (siteAdminsOnly && !a.is_site_admin) return false;
-      if (q && !`${a.full_name ?? ""} ${a.email}`.toLowerCase().includes(q)) return false;
+      if (q && !`${a.full_name ?? ""} ${a.email} ${playerNames(a.user_id)}`.toLowerCase().includes(q)) return false;
       if (role === "none") return a.teams.length === 0;
       const onTeam = teamId ? a.teams.filter((t) => t.team_id === teamId) : a.teams;
       if (teamId && onTeam.length === 0) return false;
       if (role && !onTeam.some((t) => t.role === role)) return false;
       return true;
     });
-  }, [accounts, search, status, teamId, role, siteAdminsOnly]);
+  }, [accounts, search, status, teamId, role, siteAdminsOnly, rosters, playerLinks]);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: accounts.length };
@@ -98,7 +114,7 @@ export default function AccountsAdmin({
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search name or email"
+          placeholder="Search name, email or player"
           className="rounded-lg border border-gray-300 px-3 py-2 text-sm sm:col-span-2"
         />
         <select value={teamId} onChange={(e) => setTeamId(e.target.value)} className="rounded-lg border border-gray-300 px-3 py-2 text-sm">
@@ -151,11 +167,39 @@ export default function AccountsAdmin({
                   )}
                 </p>
                 <p className="truncate text-sm text-gray-600">{a.email}</p>
-                <p className="mt-1 text-xs text-gray-500">
-                  {a.teams.length
-                    ? a.teams.map((t) => `${t.team_name}: ${ROLE_LABELS[t.role]}`).join(" · ")
-                    : "Not on any team"}
-                </p>
+                {a.teams.length ? (
+                  <div className="mt-1 space-y-0.5 text-xs text-gray-500">
+                    {a.teams.map((t) => {
+                      const players = linkedPlayers(a.user_id, t.team_id);
+                      const needsPlayer = t.role === "parent" || t.role === "player";
+                      return (
+                        <p key={t.team_id}>
+                          {t.team_name}: {ROLE_LABELS[t.role]}
+                          {players.length > 0 && (
+                            <>
+                              {" · "}
+                              <span className="font-semibold text-gray-700">
+                                {t.role === "player" ? "" : "Parent of "}
+                                {players.map((pl, i) => (
+                                  <span key={pl.id}>
+                                    {i > 0 && ", "}
+                                    {pl.label}
+                                    {pl.pending && <span className="font-normal text-amber-700"> (pending)</span>}
+                                  </span>
+                                ))}
+                              </span>
+                            </>
+                          )}
+                          {players.length === 0 && needsPlayer && a.status === "approved" && (
+                            <span className="text-amber-700"> · no player linked</span>
+                          )}
+                        </p>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="mt-1 text-xs text-gray-500">Not on any team</p>
+                )}
               </div>
               <span className={`rounded-full px-3 py-1 text-xs font-bold ${STATUS_STYLES[a.status]}`}>
                 {ACCOUNT_STATUS_LABELS[a.status]}
