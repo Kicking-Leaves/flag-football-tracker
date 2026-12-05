@@ -12,6 +12,7 @@ import StatsTable, {
 } from "@/components/game/StatsTable";
 import CSVExport from "@/components/game/CSVExport";
 import GameTypePicker from "@/components/game/GameTypePicker";
+import LiveRefresh from "@/components/game/LiveRefresh";
 import { GAME_TYPE_LABELS, countsForSeason } from "@/lib/types";
 import { gameFumbleStats, gameSackStats, playerStatsWithDerived } from "@/lib/derived-stats";
 
@@ -96,6 +97,7 @@ export default async function GameStatsPage({
                 ? "Not started"
                 : "In progress"}
           </p>
+          {game.status === "in_progress" && <LiveRefresh className="mt-1 text-purple-100" />}
           {canScore ? (
             <GameTypePicker gameId={gameId} value={gameType} />
           ) : (
@@ -239,7 +241,7 @@ export default async function GameStatsPage({
               className="rounded-xl bg-gray-700 py-3 text-center font-bold text-white shadow"
             >
               {game.status === "in_progress"
-                ? "Back to Game"
+                ? "Score Game"
                 : game.status === "scheduled"
                   ? "Start Scoring"
                   : "Edit Game"}

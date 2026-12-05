@@ -34,7 +34,8 @@ export default function PlaysEditor({
 
   return (
     <PlayByPlay
-      state={state}
+      // Read-only views follow the server's copy, which refreshes during a live game.
+      state={canEdit ? state : initialState}
       teamName={teamName}
       opponentName={opponentName}
       canEdit={canEdit}

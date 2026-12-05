@@ -1020,6 +1020,35 @@ export async function markPregame(supabase: SupabaseClient, gameId: string): Pro
   if (error) throw error;
 }
 
+/** Edits a game that hasn't started: opponent, date and type. */
+export async function updateScheduledGame(
+  supabase: SupabaseClient,
+  gameId: string,
+  changes: { opponentName: string; gameDate: string; gameType: GameType },
+): Promise<void> {
+  const { data, error: readError } = await supabase
+    .from("rr_games")
+    .select("game_data")
+    .eq("id", gameId)
+    .eq("status", "scheduled")
+    .maybeSingle();
+  if (readError) throw readError;
+  if (!data) throw new Error("This game has already started.");
+  const { error } = await supabase
+    .from("rr_games")
+    .update({
+      opponent_name: changes.opponentName,
+      game_date: changes.gameDate,
+      game_type: changes.gameType,
+      // The scoreboard reads the opponent's name from the game state too.
+      game_data: { ...(data.game_data as GameState), opponentName: changes.opponentName },
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", gameId)
+    .eq("status", "scheduled");
+  if (error) throw error;
+}
+
 /** Changes a game between scrimmage, jamboree, regular season and postseason. */
 export async function updateGameType(
   supabase: SupabaseClient,
