@@ -164,7 +164,8 @@ export default async function PlayerStatsPage({
   const showCareerRushing = hasRushing(careerTotal);
   const showCareerReceiving = hasReceiving(careerTotal);
   const showCareerDefense = hasDefense(careerTotal);
-  const seasonGamesPlayed = lines.filter((l) => l.stats !== null).length;
+  // Games in the totals: jamborees and scrimmages show in the log but not here.
+  const seasonGamesPlayed = lines.filter((l) => l.stats !== null && countsForSeason(l.game)).length;
   const careerGamesPlayed = matchedGames.length;
 
   // Same athlete on the school's other teams (e.g. JV and Varsity): per-entry
