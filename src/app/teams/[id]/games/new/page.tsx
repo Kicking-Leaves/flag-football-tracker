@@ -15,6 +15,7 @@ import { makeInitialGameState } from "@/lib/game-engine";
 import type { GameType, Season } from "@/lib/types";
 import { GAME_TYPES, GAME_TYPE_LABELS, isExhibition } from "@/lib/types";
 import { can } from "@/lib/permissions";
+import { gameDateFromInput, localDateInput } from "@/lib/dates";
 
 export default function NewGamePage({
   params,
@@ -32,10 +33,8 @@ export default function NewGamePage({
   const [seasonId, setSeasonId] = useState<string | null>(initialSeasonParam);
 
   const [opponent, setOpponent] = useState("");
-  const [gameDate, setGameDate] = useState(() => {
-    const d = new Date();
-    return d.toISOString().slice(0, 10);
-  });
+  // Today on this device (toISOString would be tomorrow on a US evening).
+  const [gameDate, setGameDate] = useState(() => localDateInput());
   const [gameType, setGameType] = useState<GameType>("regular");
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -100,7 +99,7 @@ export default function NewGamePage({
         teamId,
         seasonId,
         opponent.trim(),
-        new Date(`${gameDate}T12:00:00`).toISOString(),
+        gameDateFromInput(gameDate),
         state,
         gameType,
       );

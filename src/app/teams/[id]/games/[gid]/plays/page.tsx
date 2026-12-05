@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getGame, getMyTeamRole, getTeam } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import PlaysEditor from "./PlaysEditor";
+import LiveRefresh from "@/components/game/LiveRefresh";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +40,7 @@ export default async function PlayByPlayPage({
           <p className="text-purple-100">
             {team.name} vs {game.opponent_name} · {new Date(game.game_date).toLocaleDateString()}
           </p>
+          {game.status === "in_progress" && <LiveRefresh className="mt-1 text-purple-100" />}
         </div>
         {canScore && game.status === "in_progress" && (
           <p className="mb-4 rounded-xl bg-yellow-50 p-3 text-sm text-yellow-900">

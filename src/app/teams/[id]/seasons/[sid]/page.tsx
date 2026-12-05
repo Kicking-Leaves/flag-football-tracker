@@ -20,6 +20,7 @@ import {
   type SeasonScope,
 } from "@/lib/types";
 import SeasonExport, { type SeasonExportOption } from "./SeasonExport";
+import ScheduledGameCard from "./ScheduledGameCard";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +44,7 @@ export default async function SeasonDetailPage({
   if (!team || !season || !role) notFound();
   const canCreate = can(role, "createGame");
   const canScore = can(role, "scoreGame");
+  const canDelete = can(role, "deleteGame");
   if (season.team_id !== teamId) notFound();
 
   const [players, games] = await Promise.all([
@@ -175,16 +177,9 @@ export default async function SeasonDetailPage({
               In Progress
             </h2>
             <div className="space-y-3">
-              {inProgressGames.map((g) => (
-                <Link
-                  key={g.id}
-                  href={
-                    canScore
-                      ? `/teams/${teamId}/games/${g.id}`
-                      : `/teams/${teamId}/games/${g.id}/stats`
-                  }
-                  className="block rounded-xl bg-white p-5 shadow-lg transition hover:shadow-xl"
-                >
+              {inProgressGames.map((g) => {
+                const statsHref = `/teams/${teamId}/games/${g.id}/stats`;
+                const scoreboard = (
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-sm text-gray-500">
@@ -194,17 +189,48 @@ export default async function SeasonDetailPage({
                         vs {g.opponent_name}
                       </p>
                       <GameTypeTag game={g} />
-                      <p className="mt-1 text-sm text-blue-600">
-                        {canScore ? "Tap to resume →" : "Live · tap for stats →"}
-                      </p>
+                      {!canScore && (
+                        <p className="mt-1 text-sm text-blue-600">Live · tap for stats →</p>
+                      )}
                     </div>
                     <p className="text-2xl font-bold">
                       {g.game_data.score?.team ?? 0} -{" "}
                       {g.game_data.score?.opponent ?? 0}
                     </p>
                   </div>
-                </Link>
-              ))}
+                );
+                if (!canScore) {
+                  return (
+                    <Link
+                      key={g.id}
+                      href={statsHref}
+                      className="block rounded-xl bg-white p-5 shadow-lg transition hover:shadow-xl"
+                    >
+                      {scoreboard}
+                    </Link>
+                  );
+                }
+                // Scorers choose: follow along (stats and play-by-play) or keep score.
+                return (
+                  <div key={g.id} className="rounded-xl bg-white p-5 shadow-lg">
+                    {scoreboard}
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <Link
+                        href={statsHref}
+                        className="rounded-xl bg-blue-50 py-2.5 text-center text-sm font-bold text-blue-700 ring-1 ring-blue-200"
+                      >
+                        Watch stats
+                      </Link>
+                      <Link
+                        href={`/teams/${teamId}/games/${g.id}`}
+                        className="rounded-xl bg-green-600 py-2.5 text-center text-sm font-bold text-white shadow"
+                      >
+                        Score game
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </section>
         )}
@@ -212,10 +238,13 @@ export default async function SeasonDetailPage({
         {/* Scheduled games */}
         {scheduledGames.length > 0 && (
           <section className="mb-6">
-            <h2 className="mb-4 text-xl font-bold text-gray-800">Upcoming</h2>
+            <h2 className="mb-1 text-xl font-bold text-gray-800">Upcoming</h2>
+            {canCreate && (
+              <p className="mb-3 text-sm text-gray-500">Press and hold a game to edit or delete it.</p>
+            )}
             <div className="space-y-3">
               {scheduledGames.map((g) => (
-                <div key={g.id} className="rounded-xl bg-white p-5 shadow-lg">
+                <ScheduledGameCard key={g.id} game={g} canEdit={canCreate} canDelete={canDelete}>
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <p className="text-sm text-gray-500">
@@ -233,7 +262,7 @@ export default async function SeasonDetailPage({
                       </Link>
                     )}
                   </div>
-                </div>
+                </ScheduledGameCard>
               ))}
             </div>
           </section>
