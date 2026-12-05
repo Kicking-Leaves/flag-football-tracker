@@ -121,6 +121,7 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
   const [fumbleReturnSpot, setFumbleReturnSpot] = useState<number | null>(
     initial?.fumble === "lost" && initial.returnSpot != null ? initial.returnSpot : null,
   );
+  const [fumbleTD, setFumbleTD] = useState(Boolean(initial?.fumble === "lost" && initial.fumbleReturnTD));
   /** A gain that reaches the line or the goal exactly, waiting for the scorer to confirm. */
   const [confirmReach, setConfirmReach] = useState<Reach | null>(null);
   const [lastPasser, setLastPasser] = useState("");
@@ -278,7 +279,8 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
       passDeflection: !isOffense && playType === "pass" && flags.passDeflection,
       ...(isSack ? { sack: true, sackType: flags.sack ?? "player" } : {}),
       ...(fumble ? { fumble } : {}),
-      ...(fumble === "lost" && fumbleReturnSpot != null ? { returnSpot: fumbleReturnSpot } : {}),
+      ...(fumble === "lost" && fumbleTD ? { fumbleReturnTD: true } : {}),
+      ...(fumble === "lost" && !fumbleTD && fumbleReturnSpot != null ? { returnSpot: fumbleReturnSpot } : {}),
       passer: playType === "pass" ? players.passer || null : null,
       receiver: playType === "pass" && complete ? players.receiver || null : null,
       rusher: playType === "run" ? players.rusher || null : null,
@@ -310,6 +312,7 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
     });
     setSplit(false);
     setFumbleReturnSpot(null);
+    setFumbleTD(false);
     setFlags(isOffense ? offenseFlagDefaults : defenseFlagDefaults);
   }
 
@@ -546,7 +549,19 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
                   ? "Caught before it hit the ground: change of possession."
                   : "The ball is dead where it was fumbled."}
               </p>
+              {flags.fumble === "lost" && (
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  {choice(!fumbleTD, "No touchdown", () => setFumbleTD(false))}
+                  {choice(fumbleTD, "Returned for TD", () => setFumbleTD(true))}
+                </div>
+              )}
+              {flags.fumble === "lost" && fumbleTD && (
+                <p className="mt-2 text-xs font-semibold text-amber-900">
+                  Six points for {isOffense ? "them" : "us"}; {isOffense ? "they try" : "we try"} the point after next.
+                </p>
+              )}
               {flags.fumble === "lost" &&
+                !fumbleTD &&
                 (() => {
                   // Where the ball came out, measured from the recovering team's goal line.
                   const cameOut = Math.max(0, Math.min(49, 50 - Math.max(0, Math.min(50, state.lineOfScrimmage + yards))));

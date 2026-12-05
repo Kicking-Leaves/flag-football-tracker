@@ -115,7 +115,8 @@ export function defenseRows(
         p.defense.tacklesForLoss > 0 ||
         p.defense.passDeflections > 0 ||
         (p.defense.sacks ?? 0) > 0 ||
-        (p.defense.fumbleRecoveries ?? 0) > 0,
+        (p.defense.fumbleRecoveries ?? 0) > 0 ||
+        (p.defense.touchdowns ?? 0) > 0,
     )
     .map((p) => [
       nameCell(p, href),
@@ -125,5 +126,6 @@ export function defenseRows(
       p.defense.interceptions,
       p.defense.passDeflections,
       p.defense.fumbleRecoveries ?? 0,
+      p.defense.touchdowns ?? 0,
     ]);
 }

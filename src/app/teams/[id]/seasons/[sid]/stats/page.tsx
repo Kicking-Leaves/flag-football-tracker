@@ -170,6 +170,9 @@ export default async function SeasonStatsPage({
                 <StatTile label="Sacked" value={stats.sacks.sackedAllowed} />
                 <StatTile label="Coverage Sacks Allowed" value={stats.sacks.coverageSacksAllowed} />
                 <StatTile label="Fumbles / Lost" value={`${stats.fumbles.fumbles}/${stats.fumbles.fumblesLost}`} />
+                {stats.returnTouchdowns.allowed > 0 && (
+                  <StatTile label="Returned for TD Against" value={stats.returnTouchdowns.allowed} />
+                )}
               </div>
             </section>
 
@@ -181,6 +184,11 @@ export default async function SeasonStatsPage({
                 <StatTile label="Player Sacks" value={stats.sacks.playerSacks} />
                 <StatTile label="Coverage Sacks" value={stats.sacks.coverageSacks} />
                 <StatTile label="Fumble Recoveries" value={stats.fumbles.recoveries} />
+                <StatTile
+                  label="Defensive TDs"
+                  value={stats.returnTouchdowns.ours}
+                  accent={stats.returnTouchdowns.ours > 0}
+                />
                 <StatTile label="Forced Punts" value={def.forcedPunts} />
                 <StatTile label="Turnovers on Downs" value={def.turnoversOnDowns} />
               </div>
@@ -203,7 +211,7 @@ export default async function SeasonStatsPage({
             />
             <StatsTable
               title="Defense"
-              headers={["Player", "Tackles", "TFL", "Sacks", "INT", "PD", "FR"]}
+              headers={["Player", "Tackles", "TFL", "Sacks", "INT", "PD", "FR", "TD"]}
               rows={defenseRows(defenders, playerHref)}
             />
 

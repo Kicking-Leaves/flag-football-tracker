@@ -72,6 +72,31 @@ export function gameFumbleStats(gd: Pick<GameState, "plays">): {
   return { team, byPlayer };
 }
 
+/**
+ * Interceptions and lost fumbles returned for a touchdown. Ours: our defense
+ * scored (by the player who made the pick or caught the fumble). Allowed: the
+ * other team returned one of ours.
+ */
+export function gameReturnTouchdowns(gd: Pick<GameState, "plays">): {
+  ours: number;
+  allowed: number;
+  byPlayer: Record<string, number>;
+} {
+  let ours = 0;
+  let allowed = 0;
+  const byPlayer: Record<string, number> = {};
+  for (const p of gd.plays ?? []) {
+    if (!p.interceptionReturnTD && !(p.fumble === "lost" && p.fumbleReturnTD)) continue;
+    if (p.possession === "opponent") {
+      ours++;
+      if (p.defender) byPlayer[p.defender] = (byPlayer[p.defender] ?? 0) + 1;
+    } else if (p.possession === "team") {
+      allowed++;
+    }
+  }
+  return { ours, allowed, byPlayer };
+}
+
 export interface TouchdownCounts {
   passing: number;
   rushing: number;
@@ -114,6 +139,7 @@ export function playerStatsWithDerived(
   const sacks = gameSackStats(gd).byPlayer;
   const recoveries = gameFumbleStats(gd).byPlayer;
   const tds = gameTouchdownStats(gd);
+  const returnTds = gameReturnTouchdowns(gd).byPlayer;
   const out: Record<string, PlayerStats> = {};
   for (const [id, ps] of Object.entries(gd.playerStats ?? {})) {
     const td = tds[id];
@@ -125,7 +151,12 @@ export function playerStatsWithDerived(
         rushingTouchdowns: td?.rushing ?? 0,
         receivingTouchdowns: td?.receiving ?? 0,
       },
-      defense: { ...ps.defense, sacks: sacks[id] ?? 0, fumbleRecoveries: recoveries[id] ?? 0 },
+      defense: {
+        ...ps.defense,
+        sacks: sacks[id] ?? 0,
+        fumbleRecoveries: recoveries[id] ?? 0,
+        touchdowns: returnTds[id] ?? 0,
+      },
     };
   }
   return out;

@@ -81,7 +81,7 @@ export function estimateScorerDelayMs(e: Play): number {
   if (e.interception) extra += 3; // return spot
   if (e.fumble) extra += 2;
   if (e.playType === "penalty") extra += 3; // pick the penalty
-  if (e.touchdown || e.interceptionReturnTD) extra += 2;
+  if (e.touchdown || e.interceptionReturnTD || e.fumbleReturnTD) extra += 2;
   if (e.defender) extra += 1;
   if (e.defender2) extra += 1;
   return BASE_SCORER_DELAY_MS + extra * 1000;
@@ -259,7 +259,7 @@ export function buildPlayItems(
       snapLogged: Boolean(est?.fromSnap || (adj && entry.snapAt)),
       label: playLabel(number, entry),
       players: [entry.passer, entry.receiver, entry.rusher, entry.defender, entry.defender2].filter((x): x is string => Boolean(x)),
-      touchdown: Boolean(entry.touchdown || entry.interceptionReturnTD),
+      touchdown: Boolean(entry.touchdown || entry.interceptionReturnTD || entry.fumbleReturnTD),
       turnover: Boolean(entry.interception || entry.fumble === "lost" || entry.turnover),
       penalty: entry.playType === "penalty",
     });

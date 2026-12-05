@@ -1,9 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { addPlay, handleInterceptionDetails, makeEmptyPlayerStats, recordPointAfter } from "../game-engine";
-import { addPlayerStats, gameTouchdownStats, playerStatsWithDerived } from "../derived-stats";
+import {
+  addPlay,
+  awaitingPointAfter,
+  handleInterceptionDetails,
+  makeEmptyPlayerStats,
+  rebuildGame,
+  recordPointAfter,
+} from "../game-engine";
+import { addPlayerStats, gameReturnTouchdowns, gameTouchdownStats, playerStatsWithDerived } from "../derived-stats";
 import { computePlayerSeasonStats, computeSeasonStats } from "../db";
-import { passingRows, receivingRows, rushingRows } from "@/components/game/StatsTable";
-import type { Game, GameState, PlayData } from "../types";
+import { defenseRows, passingRows, receivingRows, rushingRows } from "@/components/game/StatsTable";
+import { generateGameCSV } from "../csv";
+import type { Game, GameState, PlayData, PlayerStats } from "../types";
 import { makeGameState, PLAYER_DB, PLAYER_QB, PLAYER_RB, PLAYER_WR } from "./helpers";
 
 const pass = (yards: number, o: Partial<PlayData> = {}): PlayData => ({
@@ -102,5 +110,121 @@ describe("touchdowns by kind", () => {
     expect(into.offense.passingYards).toBe(24);
     expect(into.offense.passingTouchdowns).toBe(4);
     expect(into.defense.sacks).toBe(1);
+  });
+});
+
+describe("defensive (return) touchdowns", () => {
+  /** We pick one off and take it back; later we catch their fumble and score; then they return our fumble. */
+  function returns(): GameState {
+    let g = makeGameState({ firstPossession: "opponent", possession: "opponent" });
+    g = addPlay(g, { possession: "opponent", playType: "pass", yards: 0, complete: false, interception: true, defender: PLAYER_DB.id });
+    g = handleInterceptionDetails(g, true, 0);
+    g = recordPointAfter(g, { type: 1, success: true }); // 7-0, they get the ball
+    g = addPlay(g, { possession: "opponent", playType: "run", yards: 4, fumble: "lost", fumbleReturnTD: true, defender: PLAYER_WR.id });
+    return g;
+  }
+
+  it("scores a fumble returned for a TD and waits for the recovering team's try", () => {
+    const g = returns();
+    expect(g.score).toEqual({ team: 13, opponent: 0 });
+    expect(g.possession).toBe("team");
+    expect(awaitingPointAfter(g)).toBe(true);
+    const after = recordPointAfter(g, { type: 1, success: true });
+    expect(after.score.team).toBe(14);
+    expect(after.possession).toBe("opponent");
+  });
+
+  it("survives a rebuild from the log", () => {
+    const g = recordPointAfter(returns(), { type: 1, success: true });
+    const r = rebuildGame(g);
+    expect(r.score).toEqual(g.score);
+    expect(r.plays.at(-2)?.fumbleReturnTD).toBe(true);
+  });
+
+  it("credits the player who made the pick or caught the fumble", () => {
+    const g = recordPointAfter(returns(), { type: 1, success: true });
+    const stats = playerStatsWithDerived(g);
+    expect(stats[PLAYER_DB.id].defense.touchdowns).toBe(1);
+    expect(stats[PLAYER_WR.id].defense.touchdowns).toBe(1);
+    expect(stats[PLAYER_QB.id].defense.touchdowns).toBe(0);
+    expect(gameReturnTouchdowns(g)).toMatchObject({ ours: 2, allowed: 0 });
+    // Not offensive touchdowns.
+    expect(stats[PLAYER_WR.id].offense.receivingTouchdowns).toBe(0);
+  });
+
+  it("counts one of ours returned against us as allowed, credited to nobody", () => {
+    let g = makeGameState({ firstPossession: "team" });
+    g = addPlay(g, run(3, { fumble: "lost", fumbleReturnTD: true }));
+    expect(g.score.opponent).toBe(6);
+    expect(g.possession).toBe("opponent");
+    const r = gameReturnTouchdowns(g);
+    expect(r).toMatchObject({ ours: 0, allowed: 1 });
+    expect(r.byPlayer).toEqual({});
+  });
+
+  it("ignores the TD flag on a fumble that wasn't lost", () => {
+    let g = makeGameState({ firstPossession: "team" });
+    g = addPlay(g, run(3, { fumble: "dead", fumbleReturnTD: true }));
+    expect(g.score.opponent).toBe(0);
+    expect(g.plays.at(-1)?.fumbleReturnTD).toBeUndefined();
+  });
+
+  it("adds up across a season", () => {
+    const game = (id: string): Game => ({
+      id,
+      team_id: "t",
+      opponent_name: "Opp",
+      game_date: "2026-12-01",
+      status: "completed",
+      result: "win",
+      game_data: recordPointAfter(returns(), { type: 1, success: true }),
+    });
+    const season = computeSeasonStats([game("a"), game("b")]);
+    expect(season.returnTouchdowns).toEqual({ ours: 4, allowed: 0 });
+    expect(season.playerStats[PLAYER_DB.id].defense.touchdowns).toBe(2);
+  });
+});
+
+describe("defensive TDs on every stats view", () => {
+  const finished = (id: string, gd: GameState): Game => ({
+    id,
+    team_id: "t",
+    opponent_name: "Opp",
+    game_date: "2026-12-01",
+    status: "completed",
+    result: "win",
+    game_data: gd,
+  });
+  function pickSixGame(): GameState {
+    let g = makeGameState({ firstPossession: "opponent", possession: "opponent" });
+    g = addPlay(g, { possession: "opponent", playType: "pass", yards: 0, complete: false, interception: true, defender: PLAYER_DB.id });
+    g = handleInterceptionDetails(g, true, 0);
+    return recordPointAfter(g, { type: 1, success: true });
+  }
+
+  it("game and season Defense tables end with a TD column", () => {
+    const tdCell = (players: Record<string, PlayerStats>) =>
+      defenseRows(Object.entries(players).map(([id, p]) => ({ ...p, id }))).find((r) =>
+        JSON.stringify(r[0]).includes(PLAYER_DB.name),
+      )?.at(-1);
+    expect(tdCell(playerStatsWithDerived(pickSixGame()))).toBe(1);
+    expect(tdCell(computeSeasonStats([finished("a", pickSixGame()), finished("b", pickSixGame())]).playerStats)).toBe(2);
+  });
+
+  it("player season totals include them", () => {
+    const { total } = computePlayerSeasonStats(
+      [finished("a", pickSixGame()), finished("b", pickSixGame())],
+      PLAYER_DB.id,
+      PLAYER_DB.name,
+      PLAYER_DB.number,
+    );
+    expect(total.defense.touchdowns).toBe(2);
+    expect(total.defense.interceptions).toBe(2);
+  });
+
+  it("CSV defense rows carry the TD", () => {
+    const csv = generateGameCSV({ teamName: "Snappers", opponent_name: "Opp", game_date: "2026-12-01", game_data: pickSixGame() });
+    expect(csv).toMatch(/Player,Tackles,TFL,Sacks,INT,PD,FR,TD/);
+    expect(csv).toMatch(/Defensive TDs \(INT\/Fumble Returns\),1/);
   });
 });

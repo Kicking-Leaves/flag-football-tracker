@@ -24,6 +24,7 @@ import {
   gameSackStats,
   isCoverageSack,
   isPlayerSack,
+  gameReturnTouchdowns,
   playerStatsWithDerived,
 } from "./derived-stats";
 import { penaltyLabel } from "./penalties";
@@ -50,6 +51,7 @@ function teamStatRows(
   defense: DefenseStats,
   sacks: SackStats,
   fumbles: FumbleStats,
+  returnTDs: { ours: number; allowed: number },
   heading = "TEAM STATS - ",
 ): Row[] {
   return [
@@ -68,6 +70,7 @@ function teamStatRows(
     ["Coverage Sacks Allowed", sacks.coverageSacksAllowed],
     ["Fumbles", fumbles.fumbles],
     ["Fumbles Lost", fumbles.fumblesLost],
+    ["Returned for TD Against Us", returnTDs.allowed],
     [],
     [`${heading}DEFENSE`],
     ["Flag Pulls", defense.flagPulls],
@@ -76,6 +79,7 @@ function teamStatRows(
     ["Coverage Sacks", sacks.coverageSacks],
     ["Total Sacks", sacks.playerSacks + sacks.coverageSacks],
     ["Fumble Recoveries", fumbles.recoveries],
+    ["Defensive TDs (INT/Fumble Returns)", returnTDs.ours],
     ["Forced Punts", defense.forcedPunts ?? 0],
     ["Turnovers on Downs", defense.turnoversOnDowns ?? 0],
   ];
@@ -135,11 +139,12 @@ function playerStatRows(players: PlayerStats[], heading = "PLAYER STATS - "): Ro
       p.defense.tacklesForLoss > 0 ||
       p.defense.passDeflections > 0 ||
       (p.defense.sacks ?? 0) > 0 ||
-      (p.defense.fumbleRecoveries ?? 0) > 0,
+      (p.defense.fumbleRecoveries ?? 0) > 0 ||
+      (p.defense.touchdowns ?? 0) > 0,
   );
   if (defenders.length) {
     rows.push([], [`${heading}DEFENSE`]);
-    rows.push(["Player", "Tackles", "TFL", "Sacks", "INT", "PD", "FR"]);
+    rows.push(["Player", "Tackles", "TFL", "Sacks", "INT", "PD", "FR", "TD"]);
     defenders.forEach((p) =>
       rows.push([
         playerLabel(p),
@@ -149,6 +154,7 @@ function playerStatRows(players: PlayerStats[], heading = "PLAYER STATS - "): Ro
         p.defense.interceptions,
         p.defense.passDeflections,
         p.defense.fumbleRecoveries ?? 0,
+        p.defense.touchdowns ?? 0,
       ]),
     );
   }
@@ -176,7 +182,13 @@ export function generateGameCSV(
     ["Teams", `${teamName} vs ${opponent}`],
     ["Final Score", `${gd.score.team} - ${gd.score.opponent}`],
     [],
-    ...teamStatRows(gd.stats.offense, gd.stats.defense, gameSackStats(gd).team, gameFumbleStats(gd).team),
+    ...teamStatRows(
+      gd.stats.offense,
+      gd.stats.defense,
+      gameSackStats(gd).team,
+      gameFumbleStats(gd).team,
+      gameReturnTouchdowns(gd),
+    ),
     ...playerStatRows(players),
   ];
 
@@ -247,7 +259,9 @@ export function describeResult(
   if (p.fumble) {
     parts.push(
       p.fumble === "lost"
-        ? `Fumble, caught by defense${p.returnSpot != null ? ` (taken over at the ${p.returnSpot})` : ""}`
+        ? p.fumbleReturnTD
+          ? "Fumble, caught by defense and returned for TD"
+          : `Fumble, caught by defense${p.returnSpot != null ? ` (taken over at the ${p.returnSpot})` : ""}`
         : "Fumble, dead at the spot",
     );
   }
@@ -294,7 +308,7 @@ export function generatePlayByPlayCSV(
     }
     if (p.touchdown) add(p.possession, 6);
     if (p.safety) add(other(p.possession), 2);
-    if (p.interceptionReturnTD) add(other(p.possession), 6);
+    if (p.interceptionReturnTD || p.fumbleReturnTD) add(other(p.possession), 6);
     return parts.join("; ");
   };
 
@@ -379,7 +393,7 @@ export function generateSeasonCSV(
         : "Scrimmages and jamborees are not included.",
     ],
     [],
-    ...teamStatRows(stats.offense, stats.defense, stats.sacks, stats.fumbles, "TEAM "),
+    ...teamStatRows(stats.offense, stats.defense, stats.sacks, stats.fumbles, stats.returnTouchdowns, "TEAM "),
     ...playerStatRows(Object.values(stats.playerStats), "SEASON LEADERS - "),
   ];
 

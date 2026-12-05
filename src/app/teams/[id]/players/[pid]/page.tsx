@@ -36,7 +36,9 @@ function hasDefense(p: PlayerStats): boolean {
     p.defense.interceptions > 0 ||
     p.defense.tacklesForLoss > 0 ||
     p.defense.passDeflections > 0 ||
-    (p.defense.sacks ?? 0) > 0
+    (p.defense.sacks ?? 0) > 0 ||
+    (p.defense.fumbleRecoveries ?? 0) > 0 ||
+    (p.defense.touchdowns ?? 0) > 0
   );
 }
 
@@ -570,6 +572,8 @@ function StatGrid({ total }: { total: PlayerStats }) {
             ["TFL", total.defense.tacklesForLoss],
             ["Sacks", total.defense.sacks ?? 0],
             ["PD", total.defense.passDeflections],
+            ["FR", total.defense.fumbleRecoveries ?? 0],
+            ["TD", total.defense.touchdowns ?? 0],
           ]}
         />
       )}
@@ -625,6 +629,8 @@ function summarizeLine(s: PlayerStats): string {
   if ((s.defense.sacks ?? 0) > 0) defParts.push(`${s.defense.sacks} sack${s.defense.sacks === 1 ? "" : "s"}`);
   if (s.defense.passDeflections > 0)
     defParts.push(`${s.defense.passDeflections} PD`);
+  if ((s.defense.fumbleRecoveries ?? 0) > 0) defParts.push(`${s.defense.fumbleRecoveries} FR`);
+  if ((s.defense.touchdowns ?? 0) > 0) defParts.push(`${s.defense.touchdowns} def TD`);
   if (defParts.length > 0) parts.push(defParts.join(", "));
   return parts.length > 0 ? parts.join(" · ") : "No stats this game";
 }

@@ -15,7 +15,7 @@ import GameTypePicker from "@/components/game/GameTypePicker";
 import LiveRefresh from "@/components/game/LiveRefresh";
 import StatTile from "@/components/game/StatTile";
 import { GAME_TYPE_LABELS, countsForSeason } from "@/lib/types";
-import { gameFumbleStats, gameSackStats, playerStatsWithDerived } from "@/lib/derived-stats";
+import { gameFumbleStats, gameReturnTouchdowns, gameSackStats, playerStatsWithDerived } from "@/lib/derived-stats";
 
 export const dynamic = "force-dynamic";
 
@@ -57,6 +57,7 @@ export default async function GameStatsPage({
   const playerHref = (pid: string) => `/teams/${teamId}/players/${pid}`;
   const sacks = gameSackStats(gd).team;
   const fumbles = gameFumbleStats(gd).team;
+  const returnTDs = gameReturnTouchdowns(gd);
   const gameType = game.game_type ?? "regular";
 
   const csv = generateGameCSV({
@@ -166,6 +167,7 @@ export default async function GameStatsPage({
               value={sacks.coverageSacksAllowed}
             />
             <StatTile label="Fumbles / Lost" value={`${fumbles.fumbles}/${fumbles.fumblesLost}`} />
+            {returnTDs.allowed > 0 && <StatTile label="Returned for TD Against" value={returnTDs.allowed} />}
           </div>
         </section>
 
@@ -181,6 +183,7 @@ export default async function GameStatsPage({
             <StatTile label="Player Sacks" value={sacks.playerSacks} />
             <StatTile label="Coverage Sacks" value={sacks.coverageSacks} />
             <StatTile label="Fumble Recoveries" value={fumbles.recoveries} />
+            <StatTile label="Defensive TDs" value={returnTDs.ours} accent={returnTDs.ours > 0} />
             <StatTile label="Forced Punts" value={gd.stats.defense.forcedPunts} />
             <StatTile
               label="Turnovers on Downs"
@@ -207,7 +210,7 @@ export default async function GameStatsPage({
         />
         <StatsTable
           title="Defense"
-          headers={["Player", "Tackles", "TFL", "Sacks", "INT", "PD", "FR"]}
+          headers={["Player", "Tackles", "TFL", "Sacks", "INT", "PD", "FR", "TD"]}
           rows={defenseRows(playerStats, playerHref)}
         />
 
