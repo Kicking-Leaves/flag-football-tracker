@@ -9,8 +9,9 @@ import {
 } from "../game-engine";
 import { addPlayerStats, gameReturnTouchdowns, gameTouchdownStats, playerStatsWithDerived } from "../derived-stats";
 import { computePlayerSeasonStats, computeSeasonStats } from "../db";
-import { passingRows, receivingRows, rushingRows } from "@/components/game/StatsTable";
-import type { Game, GameState, PlayData } from "../types";
+import { defenseRows, passingRows, receivingRows, rushingRows } from "@/components/game/StatsTable";
+import { generateGameCSV } from "../csv";
+import type { Game, GameState, PlayData, PlayerStats } from "../types";
 import { makeGameState, PLAYER_DB, PLAYER_QB, PLAYER_RB, PLAYER_WR } from "./helpers";
 
 const pass = (yards: number, o: Partial<PlayData> = {}): PlayData => ({
@@ -181,5 +182,49 @@ describe("defensive (return) touchdowns", () => {
     const season = computeSeasonStats([game("a"), game("b")]);
     expect(season.returnTouchdowns).toEqual({ ours: 4, allowed: 0 });
     expect(season.playerStats[PLAYER_DB.id].defense.touchdowns).toBe(2);
+  });
+});
+
+describe("defensive TDs on every stats view", () => {
+  const finished = (id: string, gd: GameState): Game => ({
+    id,
+    team_id: "t",
+    opponent_name: "Opp",
+    game_date: "2026-12-01",
+    status: "completed",
+    result: "win",
+    game_data: gd,
+  });
+  function pickSixGame(): GameState {
+    let g = makeGameState({ firstPossession: "opponent", possession: "opponent" });
+    g = addPlay(g, { possession: "opponent", playType: "pass", yards: 0, complete: false, interception: true, defender: PLAYER_DB.id });
+    g = handleInterceptionDetails(g, true, 0);
+    return recordPointAfter(g, { type: 1, success: true });
+  }
+
+  it("game and season Defense tables end with a TD column", () => {
+    const tdCell = (players: Record<string, PlayerStats>) =>
+      defenseRows(Object.entries(players).map(([id, p]) => ({ ...p, id }))).find((r) =>
+        JSON.stringify(r[0]).includes(PLAYER_DB.name),
+      )?.at(-1);
+    expect(tdCell(playerStatsWithDerived(pickSixGame()))).toBe(1);
+    expect(tdCell(computeSeasonStats([finished("a", pickSixGame()), finished("b", pickSixGame())]).playerStats)).toBe(2);
+  });
+
+  it("player season totals include them", () => {
+    const { total } = computePlayerSeasonStats(
+      [finished("a", pickSixGame()), finished("b", pickSixGame())],
+      PLAYER_DB.id,
+      PLAYER_DB.name,
+      PLAYER_DB.number,
+    );
+    expect(total.defense.touchdowns).toBe(2);
+    expect(total.defense.interceptions).toBe(2);
+  });
+
+  it("CSV defense rows carry the TD", () => {
+    const csv = generateGameCSV({ teamName: "Snappers", opponent_name: "Opp", game_date: "2026-12-01", game_data: pickSixGame() });
+    expect(csv).toMatch(/Player,Tackles,TFL,Sacks,INT,PD,FR,TD/);
+    expect(csv).toMatch(/Defensive TDs \(INT\/Fumble Returns\),1/);
   });
 });
