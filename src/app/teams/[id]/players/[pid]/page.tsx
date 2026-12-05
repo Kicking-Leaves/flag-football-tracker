@@ -17,7 +17,7 @@ import { playerPlays } from "@/lib/player-plays";
 import type { Game, PlayerStats, Season } from "@/lib/types";
 import { GAME_TYPE_LABELS, countsForSeason } from "@/lib/types";
 import { makeEmptyPlayerStats } from "@/lib/game-engine";
-import { playerStatsWithDerived } from "@/lib/derived-stats";
+import { addPlayerStats, playerStatsWithDerived } from "@/lib/derived-stats";
 
 export const dynamic = "force-dynamic";
 
@@ -38,15 +38,6 @@ function hasDefense(p: PlayerStats): boolean {
     p.defense.passDeflections > 0 ||
     (p.defense.sacks ?? 0) > 0
   );
-}
-
-function addStats(into: PlayerStats, from: PlayerStats): void {
-  for (const k of Object.keys(into.offense) as (keyof PlayerStats["offense"])[]) {
-    into.offense[k] += from.offense[k] ?? 0;
-  }
-  for (const k of Object.keys(into.defense) as (keyof PlayerStats["defense"])[]) {
-    into.defense[k] = (into.defense[k] ?? 0) + (from.defense[k] ?? 0);
-  }
 }
 
 /**
@@ -86,23 +77,7 @@ function aggregateCareer(
     const match = lineFor(playerStatsWithDerived(gd), ids, name, number);
     if (!match) continue;
     matchedGames.push(g);
-    total.offense.passAttempts += match.offense.passAttempts ?? 0;
-    total.offense.completions += match.offense.completions ?? 0;
-    total.offense.incompletions += match.offense.incompletions ?? 0;
-    total.offense.passingYards += match.offense.passingYards ?? 0;
-    total.offense.interceptions += match.offense.interceptions ?? 0;
-    total.offense.rushAttempts += match.offense.rushAttempts ?? 0;
-    total.offense.rushingYards += match.offense.rushingYards ?? 0;
-    total.offense.receptions += match.offense.receptions ?? 0;
-    total.offense.receivingYards += match.offense.receivingYards ?? 0;
-    total.offense.touchdowns += match.offense.touchdowns ?? 0;
-    total.defense.flagPulls += match.defense.flagPulls ?? 0;
-    total.defense.interceptions += match.defense.interceptions ?? 0;
-    total.defense.tacklesForLoss += match.defense.tacklesForLoss ?? 0;
-    total.defense.passDeflections += match.defense.passDeflections ?? 0;
-    total.defense.sacks = (total.defense.sacks ?? 0) + (match.defense.sacks ?? 0);
-    total.defense.fumbleRecoveries =
-      (total.defense.fumbleRecoveries ?? 0) + (match.defense.fumbleRecoveries ?? 0);
+    addPlayerStats(total, match);
   }
   return { total, matchedGames };
 }
@@ -176,21 +151,8 @@ export default async function PlayerStatsPage({
     }
     const bucket = seasonBuckets.get(key)!;
     bucket.games.push(g);
-    const ps = lineFor(g.game_data?.playerStats, careerIds, player.name, player.number);
-    if (!ps) continue;
-    bucket.total.offense.passAttempts += ps.offense.passAttempts ?? 0;
-    bucket.total.offense.completions += ps.offense.completions ?? 0;
-    bucket.total.offense.passingYards += ps.offense.passingYards ?? 0;
-    bucket.total.offense.rushAttempts += ps.offense.rushAttempts ?? 0;
-    bucket.total.offense.rushingYards += ps.offense.rushingYards ?? 0;
-    bucket.total.offense.receptions += ps.offense.receptions ?? 0;
-    bucket.total.offense.receivingYards += ps.offense.receivingYards ?? 0;
-    bucket.total.offense.touchdowns += ps.offense.touchdowns ?? 0;
-    bucket.total.offense.interceptions += ps.offense.interceptions ?? 0;
-    bucket.total.defense.flagPulls += ps.defense.flagPulls ?? 0;
-    bucket.total.defense.interceptions += ps.defense.interceptions ?? 0;
-    bucket.total.defense.tacklesForLoss += ps.defense.tacklesForLoss ?? 0;
-    bucket.total.defense.passDeflections += ps.defense.passDeflections ?? 0;
+    const ps = lineFor(playerStatsWithDerived(g.game_data), careerIds, player.name, player.number);
+    if (ps) addPlayerStats(bucket.total, ps);
   }
   const orderedBuckets = Array.from(seasonBuckets.values()).sort((a, b) => {
     const ay = a.season?.year ?? -Infinity;
@@ -202,7 +164,8 @@ export default async function PlayerStatsPage({
   const showCareerRushing = hasRushing(careerTotal);
   const showCareerReceiving = hasReceiving(careerTotal);
   const showCareerDefense = hasDefense(careerTotal);
-  const seasonGamesPlayed = lines.filter((l) => l.stats !== null).length;
+  // Games in the totals: jamborees and scrimmages show in the log but not here.
+  const seasonGamesPlayed = lines.filter((l) => l.stats !== null && countsForSeason(l.game)).length;
   const careerGamesPlayed = matchedGames.length;
 
   // Same athlete on the school's other teams (e.g. JV and Varsity): per-entry
@@ -227,7 +190,7 @@ export default async function PlayerStatsPage({
         entry.name,
         entry.number,
       );
-      addStats(schoolTotal, total);
+      addPlayerStats(schoolTotal, total);
       schoolRows.push({ entry, total, games: lines.filter((l) => l.stats).length });
     }
     schoolRows.sort(
@@ -573,7 +536,7 @@ function StatGrid({ total }: { total: PlayerStats }) {
             ["Att", total.offense.passAttempts],
             ["Cmp", total.offense.completions],
             ["Yds", total.offense.passingYards],
-            ["TD", total.offense.touchdowns],
+            ["TD", total.offense.passingTouchdowns ?? 0],
             ["INT", total.offense.interceptions],
           ]}
         />
@@ -584,6 +547,7 @@ function StatGrid({ total }: { total: PlayerStats }) {
           items={[
             ["Att", total.offense.rushAttempts],
             ["Yds", total.offense.rushingYards],
+            ["TD", total.offense.rushingTouchdowns ?? 0],
           ]}
         />
       )}
@@ -593,6 +557,7 @@ function StatGrid({ total }: { total: PlayerStats }) {
           items={[
             ["Rec", total.offense.receptions],
             ["Yds", total.offense.receivingYards],
+            ["TD", total.offense.receivingTouchdowns ?? 0],
           ]}
         />
       )}
@@ -639,23 +604,17 @@ function StatGroup({
 /** Build a short one-line summary of a player's stat line for a single game. */
 function summarizeLine(s: PlayerStats): string {
   const parts: string[] = [];
+  const td = (n: number | undefined, what = "TD") => (n ? `, ${n} ${what}` : "");
   if (s.offense.passAttempts > 0) {
     parts.push(
-      `${s.offense.completions}/${s.offense.passAttempts} ${s.offense.passingYards} yds`,
+      `${s.offense.completions}/${s.offense.passAttempts} ${s.offense.passingYards} yds${td(s.offense.passingTouchdowns, "pass TD")}`,
     );
   }
   if (s.offense.rushAttempts > 0) {
-    parts.push(
-      `${s.offense.rushAttempts} car / ${s.offense.rushingYards} yds`,
-    );
+    parts.push(`${s.offense.rushAttempts} car / ${s.offense.rushingYards} yds${td(s.offense.rushingTouchdowns)}`);
   }
   if (s.offense.receptions > 0) {
-    parts.push(
-      `${s.offense.receptions} rec / ${s.offense.receivingYards} yds`,
-    );
-  }
-  if (s.offense.touchdowns > 0) {
-    parts.push(`${s.offense.touchdowns} TD`);
+    parts.push(`${s.offense.receptions} rec / ${s.offense.receivingYards} yds${td(s.offense.receivingTouchdowns)}`);
   }
   const defParts: string[] = [];
   if (s.defense.flagPulls > 0) defParts.push(`${s.defense.flagPulls} flags`);

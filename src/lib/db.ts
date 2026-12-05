@@ -27,6 +27,7 @@ import {
   emptySackStats,
   gameFumbleStats,
   gameSackStats,
+  addPlayerStats,
   playerStatsWithDerived,
 } from "./derived-stats";
 import type { OverlayScoreboardRow } from "./scorebug";
@@ -1167,23 +1168,7 @@ export function computePlayerSeasonStats(
     const ps = game.game_data ? playerStatsWithDerived(game.game_data)[playerId] : undefined;
     lines.push({ game, stats: ps ?? null });
     if (!ps || !countsForSeason(game)) continue;
-    total.offense.passAttempts += ps.offense.passAttempts ?? 0;
-    total.offense.completions += ps.offense.completions ?? 0;
-    total.offense.incompletions += ps.offense.incompletions ?? 0;
-    total.offense.passingYards += ps.offense.passingYards ?? 0;
-    total.offense.interceptions += ps.offense.interceptions ?? 0;
-    total.offense.rushAttempts += ps.offense.rushAttempts ?? 0;
-    total.offense.rushingYards += ps.offense.rushingYards ?? 0;
-    total.offense.receptions += ps.offense.receptions ?? 0;
-    total.offense.receivingYards += ps.offense.receivingYards ?? 0;
-    total.offense.touchdowns += ps.offense.touchdowns ?? 0;
-    total.defense.flagPulls += ps.defense.flagPulls ?? 0;
-    total.defense.interceptions += ps.defense.interceptions ?? 0;
-    total.defense.tacklesForLoss += ps.defense.tacklesForLoss ?? 0;
-    total.defense.passDeflections += ps.defense.passDeflections ?? 0;
-    total.defense.sacks = (total.defense.sacks ?? 0) + (ps.defense.sacks ?? 0);
-    total.defense.fumbleRecoveries =
-      (total.defense.fumbleRecoveries ?? 0) + (ps.defense.fumbleRecoveries ?? 0);
+    addPlayerStats(total, ps);
   }
   return { total, lines };
 }
@@ -1273,23 +1258,7 @@ export function computeSeasonStats(games: Game[], scope: SeasonScope = "full"): 
       // Preserve the latest known name/number from the most recent game.
       existing.name = pd.name;
       existing.number = pd.number;
-      existing.offense.passAttempts += pd.offense.passAttempts ?? 0;
-      existing.offense.completions += pd.offense.completions ?? 0;
-      existing.offense.incompletions += pd.offense.incompletions ?? 0;
-      existing.offense.passingYards += pd.offense.passingYards ?? 0;
-      existing.offense.interceptions += pd.offense.interceptions ?? 0;
-      existing.offense.rushAttempts += pd.offense.rushAttempts ?? 0;
-      existing.offense.rushingYards += pd.offense.rushingYards ?? 0;
-      existing.offense.receptions += pd.offense.receptions ?? 0;
-      existing.offense.receivingYards += pd.offense.receivingYards ?? 0;
-      existing.offense.touchdowns += pd.offense.touchdowns ?? 0;
-      existing.defense.flagPulls += pd.defense.flagPulls ?? 0;
-      existing.defense.interceptions += pd.defense.interceptions ?? 0;
-      existing.defense.tacklesForLoss += pd.defense.tacklesForLoss ?? 0;
-      existing.defense.passDeflections += pd.defense.passDeflections ?? 0;
-      existing.defense.sacks = (existing.defense.sacks ?? 0) + (pd.defense.sacks ?? 0);
-      existing.defense.fumbleRecoveries =
-        (existing.defense.fumbleRecoveries ?? 0) + (pd.defense.fumbleRecoveries ?? 0);
+      addPlayerStats(existing, pd);
       stats.playerStats[playerId] = existing;
     });
   }

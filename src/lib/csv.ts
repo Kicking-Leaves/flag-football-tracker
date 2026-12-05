@@ -94,7 +94,7 @@ function playerStatRows(players: PlayerStats[], heading = "PLAYER STATS - "): Ro
         p.offense.passAttempts,
         p.offense.completions,
         p.offense.passingYards,
-        p.offense.touchdowns,
+        p.offense.passingTouchdowns ?? 0,
         p.offense.interceptions,
       ]),
     );
@@ -109,7 +109,7 @@ function playerStatRows(players: PlayerStats[], heading = "PLAYER STATS - "): Ro
         playerLabel(p),
         p.offense.rushAttempts,
         p.offense.rushingYards,
-        p.offense.touchdowns,
+        p.offense.rushingTouchdowns ?? 0,
       ]),
     );
   }
@@ -123,7 +123,7 @@ function playerStatRows(players: PlayerStats[], heading = "PLAYER STATS - "): Ro
         playerLabel(p),
         p.offense.receptions,
         p.offense.receivingYards,
-        p.offense.touchdowns,
+        p.offense.receivingTouchdowns ?? 0,
       ]),
     );
   }
