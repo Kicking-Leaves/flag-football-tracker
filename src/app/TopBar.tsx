@@ -129,6 +129,7 @@ function layoutFor(pathname: string): { outer: string; width: string; inner: str
   if (/^\/teams\/[^/]+\/games\/[^/]+\/history\/?$/.test(pathname)) return inside("max-w-3xl", "px-4 sm:px-6");
   if (/^\/teams\/[^/]+\/games\/[^/]+\/(stats|film)\/?$/.test(pathname)) return inside("max-w-3xl");
   if (/^\/teams\/[^/]+\/players\/[^/]+\/?$/.test(pathname)) return inside("max-w-3xl");
+  if (/^\/teams\/[^/]+\/seasons\/[^/]+\/stats\/?$/.test(pathname)) return inside("max-w-3xl");
   if (pathname === "/admin") return inside("max-w-5xl", "px-4 sm:px-6");
   if (pathname === "/admin/service") return inside("max-w-6xl", "px-4 sm:px-6");
   if (pathname.startsWith("/admin/")) return inside("max-w-4xl", "px-4 sm:px-6");

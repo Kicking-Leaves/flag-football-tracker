@@ -13,6 +13,7 @@ import StatsTable, {
 import CSVExport from "@/components/game/CSVExport";
 import GameTypePicker from "@/components/game/GameTypePicker";
 import LiveRefresh from "@/components/game/LiveRefresh";
+import StatTile from "@/components/game/StatTile";
 import { GAME_TYPE_LABELS, countsForSeason } from "@/lib/types";
 import { gameFumbleStats, gameSackStats, playerStatsWithDerived } from "@/lib/derived-stats";
 
@@ -138,33 +139,33 @@ export default async function GameStatsPage({
         <section className="mb-4 rounded-2xl bg-white p-6 shadow-xl">
           <h3 className="mb-4 text-xl font-bold text-gray-800">Team Offense</h3>
           <div className="grid grid-cols-2 gap-4">
-            <Stat label="Total Plays" value={gd.stats.offense.totalPlays} />
-            <Stat label="1st Downs" value={gd.stats.offense.firstDowns} />
-            <Stat
+            <StatTile label="Total Plays" value={gd.stats.offense.totalPlays} />
+            <StatTile label="1st Downs" value={gd.stats.offense.firstDowns} />
+            <StatTile
               label="Touchdowns"
               value={gd.stats.offense.touchdowns}
               accent
             />
-            <Stat label="Pass Yards" value={gd.stats.offense.passingYards} />
-            <Stat label="Rush Yards" value={gd.stats.offense.rushingYards} />
-            <Stat
+            <StatTile label="Pass Yards" value={gd.stats.offense.passingYards} />
+            <StatTile label="Rush Yards" value={gd.stats.offense.rushingYards} />
+            <StatTile
               label="Total Yards"
               value={
                 gd.stats.offense.passingYards + gd.stats.offense.rushingYards
               }
               accent
             />
-            <Stat
+            <StatTile
               label="Pass Att / Cmp"
               value={`${gd.stats.offense.completions}/${gd.stats.offense.passAttempts}`}
             />
-            <Stat label="Rush Att" value={gd.stats.offense.rushAttempts} />
-            <Stat label="Sacked" value={sacks.sackedAllowed} />
-            <Stat
+            <StatTile label="Rush Att" value={gd.stats.offense.rushAttempts} />
+            <StatTile label="Sacked" value={sacks.sackedAllowed} />
+            <StatTile
               label="Coverage Sacks Allowed"
               value={sacks.coverageSacksAllowed}
             />
-            <Stat label="Fumbles / Lost" value={`${fumbles.fumbles}/${fumbles.fumblesLost}`} />
+            <StatTile label="Fumbles / Lost" value={`${fumbles.fumbles}/${fumbles.fumblesLost}`} />
           </div>
         </section>
 
@@ -172,16 +173,16 @@ export default async function GameStatsPage({
         <section className="mb-4 rounded-2xl bg-white p-6 shadow-xl">
           <h3 className="mb-4 text-xl font-bold text-gray-800">Team Defense</h3>
           <div className="grid grid-cols-2 gap-4">
-            <Stat label="Flag Pulls" value={gd.stats.defense.flagPulls} />
-            <Stat
+            <StatTile label="Flag Pulls" value={gd.stats.defense.flagPulls} />
+            <StatTile
               label="Interceptions"
               value={gd.stats.defense.interceptions}
             />
-            <Stat label="Player Sacks" value={sacks.playerSacks} />
-            <Stat label="Coverage Sacks" value={sacks.coverageSacks} />
-            <Stat label="Fumble Recoveries" value={fumbles.recoveries} />
-            <Stat label="Forced Punts" value={gd.stats.defense.forcedPunts} />
-            <Stat
+            <StatTile label="Player Sacks" value={sacks.playerSacks} />
+            <StatTile label="Coverage Sacks" value={sacks.coverageSacks} />
+            <StatTile label="Fumble Recoveries" value={fumbles.recoveries} />
+            <StatTile label="Forced Punts" value={gd.stats.defense.forcedPunts} />
+            <StatTile
               label="Turnovers on Downs"
               value={gd.stats.defense.turnoversOnDowns}
             />
@@ -256,34 +257,5 @@ export default async function GameStatsPage({
         </div>
       </div>
     </main>
-  );
-}
-
-function Stat({
-  label,
-  value,
-  accent = false,
-}: {
-  label: string;
-  value: number | string;
-  accent?: boolean;
-}) {
-  return (
-    <div
-      className={`rounded-xl p-4 ${
-        accent
-          ? "border-2 border-green-500 bg-gradient-to-r from-blue-50 to-green-50"
-          : "bg-gray-50"
-      }`}
-    >
-      <p className="text-sm font-semibold text-gray-600">{label}</p>
-      <p
-        className={`text-3xl font-bold ${
-          accent ? "text-green-600" : "text-gray-800"
-        }`}
-      >
-        {value}
-      </p>
-    </div>
   );
 }

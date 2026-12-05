@@ -36,6 +36,7 @@ export function routeFeature(route: string): string {
     [/^\/teams\/new$/, "New team"],
     [/^\/teams\/:id$/, "Team page"],
     [/^\/teams\/:id\/seasons\/:id$/, "Season page"],
+    [/^\/teams\/:id\/seasons\/:id\/stats$/, "Season stats"],
     [/^\/teams\/:id\/roster$/, "Roster"],
     [/^\/teams\/:id\/members$/, "Members"],
     [/^\/teams\/:id\/players\/:id$/, "Player page"],
