@@ -248,7 +248,13 @@ function normalizePlayData(input: PlayData): PlayData {
   if (d.interception) delete d.fumble;
   // A return spot only means something on a lost fumble here (interceptions
   // record theirs in handleInterceptionDetails).
-  if (d.fumble !== "lost") delete d.returnSpot;
+  if (d.fumble !== "lost") {
+    delete d.returnSpot;
+    delete d.fumbleReturnTD;
+  }
+  // A touchdown return has no takeover spot: the try comes next.
+  if (d.fumbleReturnTD) delete d.returnSpot;
+  else delete d.fumbleReturnTD;
   if (d.fumble === "lost") {
     d.touchdown = false;
     d.firstDown = false;
@@ -401,6 +407,15 @@ export function addPlay(state: GameState, input: PlayData): GameState {
   if (playData.interception) {
     g.awaitingInterceptionInfo = true;
     g.interceptionTeam = flipPossession(playData.possession);
+    return g;
+  }
+
+  if (playData.fumble === "lost" && playData.fumbleReturnTD) {
+    // Returned for a touchdown: six for the recovering team, which keeps the
+    // ball for its try (like a pick-six).
+    g.possession = flipPossession(g.possession);
+    if (g.possession === "team") g.score.team += 6;
+    else g.score.opponent += 6;
     return g;
   }
 
@@ -824,7 +839,7 @@ export function awaitingPointAfter(
   return Boolean(
     last &&
       !isMarker(last) &&
-      (last.touchdown || last.interceptionReturnTD) &&
+      (last.touchdown || last.interceptionReturnTD || last.fumbleReturnTD) &&
       !last.isPointAfter &&
       !last.isOvertimeConversion,
   );
@@ -873,6 +888,7 @@ function playDataFrom(e: Play, possession: Possession): PlayData {
     defender: e.defender ?? null,
     defender2: e.defender2 ?? null,
     ...(e.fumble === "lost" && e.returnSpot != null ? { returnSpot: e.returnSpot } : {}),
+    ...(e.fumble === "lost" && e.fumbleReturnTD ? { fumbleReturnTD: true } : {}),
   };
 }
 

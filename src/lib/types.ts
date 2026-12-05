@@ -211,6 +211,8 @@ export interface PlayerStats {
     sacks?: number;
     /** Caught an opponent's fumble before it hit the ground (play log). */
     fumbleRecoveries?: number;
+    /** Interceptions and fumbles returned for a touchdown (play log). */
+    touchdowns?: number;
   };
 }
 
@@ -310,6 +312,8 @@ export interface Play {
   /** Missing on older plays with sack: true, which were player sacks. */
   sackType?: SackType;
   fumble?: FumbleResult;
+  /** A lost fumble the defense returned for a touchdown. */
+  fumbleReturnTD?: boolean;
   /**
    * Where the defense takes over after an interception (not returned for a
    * TD) or a returned lost fumble, measured from its own goal line. Absent on
@@ -418,6 +422,8 @@ export interface SeasonStats {
   defense: DefenseStats;
   sacks: SackStats;
   fumbles: FumbleStats;
+  /** Interceptions and fumbles returned for a TD: by our defense, and against us. */
+  returnTouchdowns: { ours: number; allowed: number };
   /** Aggregated by player id (string uuid). */
   playerStats: Record<string, PlayerStats>;
 }
@@ -449,6 +455,8 @@ export interface PlayData {
   snapAt?: string;
   /** Lost fumble returned: where the recovering team takes over (see Play.returnSpot). */
   returnSpot?: number;
+  /** Lost fumble returned for a touchdown (no takeover spot). */
+  fumbleReturnTD?: boolean;
 }
 
 /**

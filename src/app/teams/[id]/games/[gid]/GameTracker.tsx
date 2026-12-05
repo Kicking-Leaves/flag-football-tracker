@@ -89,8 +89,8 @@ export default function GameTracker({
 
   // Active mode resolves to pointAfter if a TD just happened.
   const activeMode: Mode = needsPointAfter ? "pointAfter" : mode;
-  // After a pick-six the intercepting team tries the point after.
-  const possessionAtTD: "team" | "opponent" = lastPlay?.interceptionReturnTD
+  // After a pick-six or fumble return TD the scoring (defending) team tries the point after.
+  const possessionAtTD: "team" | "opponent" = lastPlay?.interceptionReturnTD || lastPlay?.fumbleReturnTD
     ? state.possession
     : (lastPlay?.possession ?? state.possession);
 

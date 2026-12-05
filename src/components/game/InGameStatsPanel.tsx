@@ -254,14 +254,16 @@ export default function InGameStatsPanel({
                         p.defense.flagPulls > 0 ||
                         p.defense.interceptions > 0 ||
                         p.defense.tacklesForLoss > 0 ||
-                        p.defense.passDeflections > 0,
+                        p.defense.passDeflections > 0 ||
+                        (p.defense.touchdowns ?? 0) > 0,
                     )}
-                    headers={["Flags", "TFL", "INT", "PD"]}
+                    headers={["Flags", "TFL", "INT", "PD", "TD"]}
                     cells={(p) => [
                       p.defense.flagPulls,
                       p.defense.tacklesForLoss,
                       p.defense.interceptions,
                       p.defense.passDeflections,
+                      p.defense.touchdowns ?? 0,
                     ]}
                   />
                 )}

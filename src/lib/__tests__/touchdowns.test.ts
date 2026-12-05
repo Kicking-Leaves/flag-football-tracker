@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { addPlay, handleInterceptionDetails, makeEmptyPlayerStats, recordPointAfter } from "../game-engine";
-import { addPlayerStats, gameTouchdownStats, playerStatsWithDerived } from "../derived-stats";
+import {
+  addPlay,
+  awaitingPointAfter,
+  handleInterceptionDetails,
+  makeEmptyPlayerStats,
+  rebuildGame,
+  recordPointAfter,
+} from "../game-engine";
+import { addPlayerStats, gameReturnTouchdowns, gameTouchdownStats, playerStatsWithDerived } from "../derived-stats";
 import { computePlayerSeasonStats, computeSeasonStats } from "../db";
 import { passingRows, receivingRows, rushingRows } from "@/components/game/StatsTable";
 import type { Game, GameState, PlayData } from "../types";
@@ -102,5 +109,77 @@ describe("touchdowns by kind", () => {
     expect(into.offense.passingYards).toBe(24);
     expect(into.offense.passingTouchdowns).toBe(4);
     expect(into.defense.sacks).toBe(1);
+  });
+});
+
+describe("defensive (return) touchdowns", () => {
+  /** We pick one off and take it back; later we catch their fumble and score; then they return our fumble. */
+  function returns(): GameState {
+    let g = makeGameState({ firstPossession: "opponent", possession: "opponent" });
+    g = addPlay(g, { possession: "opponent", playType: "pass", yards: 0, complete: false, interception: true, defender: PLAYER_DB.id });
+    g = handleInterceptionDetails(g, true, 0);
+    g = recordPointAfter(g, { type: 1, success: true }); // 7-0, they get the ball
+    g = addPlay(g, { possession: "opponent", playType: "run", yards: 4, fumble: "lost", fumbleReturnTD: true, defender: PLAYER_WR.id });
+    return g;
+  }
+
+  it("scores a fumble returned for a TD and waits for the recovering team's try", () => {
+    const g = returns();
+    expect(g.score).toEqual({ team: 13, opponent: 0 });
+    expect(g.possession).toBe("team");
+    expect(awaitingPointAfter(g)).toBe(true);
+    const after = recordPointAfter(g, { type: 1, success: true });
+    expect(after.score.team).toBe(14);
+    expect(after.possession).toBe("opponent");
+  });
+
+  it("survives a rebuild from the log", () => {
+    const g = recordPointAfter(returns(), { type: 1, success: true });
+    const r = rebuildGame(g);
+    expect(r.score).toEqual(g.score);
+    expect(r.plays.at(-2)?.fumbleReturnTD).toBe(true);
+  });
+
+  it("credits the player who made the pick or caught the fumble", () => {
+    const g = recordPointAfter(returns(), { type: 1, success: true });
+    const stats = playerStatsWithDerived(g);
+    expect(stats[PLAYER_DB.id].defense.touchdowns).toBe(1);
+    expect(stats[PLAYER_WR.id].defense.touchdowns).toBe(1);
+    expect(stats[PLAYER_QB.id].defense.touchdowns).toBe(0);
+    expect(gameReturnTouchdowns(g)).toMatchObject({ ours: 2, allowed: 0 });
+    // Not offensive touchdowns.
+    expect(stats[PLAYER_WR.id].offense.receivingTouchdowns).toBe(0);
+  });
+
+  it("counts one of ours returned against us as allowed, credited to nobody", () => {
+    let g = makeGameState({ firstPossession: "team" });
+    g = addPlay(g, run(3, { fumble: "lost", fumbleReturnTD: true }));
+    expect(g.score.opponent).toBe(6);
+    expect(g.possession).toBe("opponent");
+    const r = gameReturnTouchdowns(g);
+    expect(r).toMatchObject({ ours: 0, allowed: 1 });
+    expect(r.byPlayer).toEqual({});
+  });
+
+  it("ignores the TD flag on a fumble that wasn't lost", () => {
+    let g = makeGameState({ firstPossession: "team" });
+    g = addPlay(g, run(3, { fumble: "dead", fumbleReturnTD: true }));
+    expect(g.score.opponent).toBe(0);
+    expect(g.plays.at(-1)?.fumbleReturnTD).toBeUndefined();
+  });
+
+  it("adds up across a season", () => {
+    const game = (id: string): Game => ({
+      id,
+      team_id: "t",
+      opponent_name: "Opp",
+      game_date: "2026-12-01",
+      status: "completed",
+      result: "win",
+      game_data: recordPointAfter(returns(), { type: 1, success: true }),
+    });
+    const season = computeSeasonStats([game("a"), game("b")]);
+    expect(season.returnTouchdowns).toEqual({ ours: 4, allowed: 0 });
+    expect(season.playerStats[PLAYER_DB.id].defense.touchdowns).toBe(2);
   });
 });

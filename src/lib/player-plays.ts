@@ -59,7 +59,7 @@ export function playerPlays(state: GameState | null | undefined, playerId: strin
       description: [describePlayType(e), result, yardsText(e)].filter(Boolean).join(" · "),
       roles,
       timed: Boolean(e.recordedAt),
-      touchdown: Boolean(e.touchdown || e.interceptionReturnTD),
+      touchdown: Boolean(e.touchdown || e.interceptionReturnTD || e.fumbleReturnTD),
     });
   }
   return out;

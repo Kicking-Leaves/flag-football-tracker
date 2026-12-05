@@ -28,6 +28,7 @@ import {
   gameFumbleStats,
   gameSackStats,
   addPlayerStats,
+  gameReturnTouchdowns,
   playerStatsWithDerived,
 } from "./derived-stats";
 import type { OverlayScoreboardRow } from "./scorebug";
@@ -1211,6 +1212,7 @@ export function computeSeasonStats(games: Game[], scope: SeasonScope = "full"): 
     },
     sacks: emptySackStats(),
     fumbles: emptyFumbleStats(),
+    returnTouchdowns: { ours: 0, allowed: 0 },
     playerStats: {},
   };
 
@@ -1250,6 +1252,9 @@ export function computeSeasonStats(games: Game[], scope: SeasonScope = "full"): 
 
     addSackStats(stats.sacks, gameSackStats(gd).team);
     addFumbleStats(stats.fumbles, gameFumbleStats(gd).team);
+    const returns = gameReturnTouchdowns(gd);
+    stats.returnTouchdowns.ours += returns.ours;
+    stats.returnTouchdowns.allowed += returns.allowed;
 
     Object.entries(playerStatsWithDerived(gd)).forEach(([playerId, playerData]) => {
       const pd = playerData as PlayerStats;
