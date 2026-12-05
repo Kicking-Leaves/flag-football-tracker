@@ -186,7 +186,18 @@ export interface PlayerStats {
     rushingYards: number;
     receptions: number;
     receivingYards: number;
+    /**
+     * Every touchdown the player was part of: thrown, caught or run in. A
+     * passing TD counts for the passer and the receiver, so this isn't any one
+     * column; use the split counts below (from the play log) for tables.
+     */
     touchdowns: number;
+    /** Touchdown passes thrown (play log; see derived-stats.ts). */
+    passingTouchdowns?: number;
+    /** Touchdowns run in (play log). */
+    rushingTouchdowns?: number;
+    /** Touchdown catches (play log). */
+    receivingTouchdowns?: number;
   };
   defense: {
     flagPulls: number;

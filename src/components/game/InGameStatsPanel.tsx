@@ -7,6 +7,7 @@ import { playerLabel } from "@/lib/types";
 
 import { useEffect, useMemo, useState } from "react";
 import type { GameState, PlayerStats } from "@/lib/types";
+import { playerStatsWithDerived } from "@/lib/derived-stats";
 
 type Tab = "passing" | "rushing" | "receiving" | "defense";
 
@@ -47,10 +48,8 @@ export default function InGameStatsPanel({
     };
   }, [open]);
 
-  const playerList = useMemo(
-    () => Object.values(state.playerStats ?? {}),
-    [state.playerStats],
-  );
+  // Touchdowns by kind (and sacks) come from the play log.
+  const playerList = useMemo(() => Object.values(playerStatsWithDerived(state)), [state]);
 
   const availableTabs: Tab[] = useMemo(() => {
     const tabs: Tab[] = [];
@@ -217,7 +216,7 @@ export default function InGameStatsPanel({
                       p.offense.completions,
                       p.offense.passAttempts,
                       p.offense.passingYards,
-                      p.offense.touchdowns,
+                      p.offense.passingTouchdowns ?? 0,
                       p.offense.interceptions,
                     ]}
                   />
@@ -227,10 +226,11 @@ export default function InGameStatsPanel({
                     players={playerList.filter(
                       (p) => p.offense.rushAttempts > 0,
                     )}
-                    headers={["Att", "Yds"]}
+                    headers={["Att", "Yds", "TD"]}
                     cells={(p) => [
                       p.offense.rushAttempts,
                       p.offense.rushingYards,
+                      p.offense.rushingTouchdowns ?? 0,
                     ]}
                   />
                 )}
@@ -239,10 +239,11 @@ export default function InGameStatsPanel({
                     players={playerList.filter(
                       (p) => p.offense.receptions > 0,
                     )}
-                    headers={["Rec", "Yds"]}
+                    headers={["Rec", "Yds", "TD"]}
                     cells={(p) => [
                       p.offense.receptions,
                       p.offense.receivingYards,
+                      p.offense.receivingTouchdowns ?? 0,
                     ]}
                   />
                 )}

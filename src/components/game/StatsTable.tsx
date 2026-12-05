@@ -70,7 +70,7 @@ export function passingRows(
       p.offense.completions,
       p.offense.passAttempts,
       p.offense.passingYards,
-      p.offense.touchdowns,
+      p.offense.passingTouchdowns ?? 0,
       p.offense.interceptions,
     ]);
 }
@@ -85,7 +85,7 @@ export function rushingRows(
       nameCell(p, href),
       p.offense.rushAttempts,
       p.offense.rushingYards,
-      p.offense.touchdowns,
+      p.offense.rushingTouchdowns ?? 0,
     ]);
 }
 
@@ -99,7 +99,7 @@ export function receivingRows(
       nameCell(p, href),
       p.offense.receptions,
       p.offense.receivingYards,
-      p.offense.touchdowns,
+      p.offense.receivingTouchdowns ?? 0,
     ]);
 }
 
