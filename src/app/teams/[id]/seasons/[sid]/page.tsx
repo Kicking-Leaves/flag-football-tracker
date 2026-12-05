@@ -142,9 +142,15 @@ export default async function SeasonDetailPage({
         {/* Season summary */}
         {stats.gamesPlayed > 0 && (
           <section className="mb-6 rounded-2xl bg-white p-6 shadow-xl">
-            <h2 className="mb-4 text-xl font-bold text-gray-800">
-              Season Summary
-            </h2>
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h2 className="text-xl font-bold text-gray-800">Season Summary</h2>
+              <Link
+                href={`/teams/${teamId}/seasons/${seasonId}/stats`}
+                className="shrink-0 rounded-xl bg-purple-600 px-4 py-2 text-sm font-bold text-white shadow"
+              >
+                Full season stats →
+              </Link>
+            </div>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <Stat label="Points For" value={stats.totalPointsFor} />
               <Stat label="Points Against" value={stats.totalPointsAgainst} />

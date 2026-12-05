@@ -28,6 +28,7 @@ describe("routeFeature", () => {
     expect(routeFeature("/teams/:id/games/:id/film/watch")).toBe("Film review");
     expect(routeFeature("/teams/:id/games/:id/film")).toBe("Film setup");
     expect(routeFeature("/teams/:id/seasons/:id")).toBe("Season page");
+    expect(routeFeature("/teams/:id/seasons/:id/stats")).toBe("Season stats");
     expect(routeFeature("/admin/service")).toBe("Service dashboard");
     expect(routeFeature("/admin/feedback")).toBe("Site admin");
     expect(routeFeature("/somewhere")).toBe("Other");
