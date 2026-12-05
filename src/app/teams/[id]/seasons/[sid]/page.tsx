@@ -178,7 +178,7 @@ export default async function SeasonDetailPage({
             </h2>
             <div className="space-y-3">
               {inProgressGames.map((g) => {
-                const statsHref = `/teams/${teamId}/games/${g.id}/stats`;
+                const watchHref = `/teams/${teamId}/games/${g.id}/plays`;
                 const scoreboard = (
                   <div className="flex items-center justify-between">
                     <div>
@@ -190,7 +190,7 @@ export default async function SeasonDetailPage({
                       </p>
                       <GameTypeTag game={g} />
                       {!canScore && (
-                        <p className="mt-1 text-sm text-blue-600">Live · tap for stats →</p>
+                        <p className="mt-1 text-sm text-blue-600">Live · tap to follow →</p>
                       )}
                     </div>
                     <p className="text-2xl font-bold">
@@ -203,23 +203,23 @@ export default async function SeasonDetailPage({
                   return (
                     <Link
                       key={g.id}
-                      href={statsHref}
+                      href={watchHref}
                       className="block rounded-xl bg-white p-5 shadow-lg transition hover:shadow-xl"
                     >
                       {scoreboard}
                     </Link>
                   );
                 }
-                // Scorers choose: follow along (stats and play-by-play) or keep score.
+                // Scorers choose: follow along (play-by-play, stats one tap away) or keep score.
                 return (
                   <div key={g.id} className="rounded-xl bg-white p-5 shadow-lg">
                     {scoreboard}
                     <div className="mt-3 grid grid-cols-2 gap-2">
                       <Link
-                        href={statsHref}
+                        href={watchHref}
                         className="rounded-xl bg-blue-50 py-2.5 text-center text-sm font-bold text-blue-700 ring-1 ring-blue-200"
                       >
-                        Watch stats
+                        Watch live
                       </Link>
                       <Link
                         href={`/teams/${teamId}/games/${g.id}`}
