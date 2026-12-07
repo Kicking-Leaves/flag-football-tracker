@@ -84,12 +84,23 @@ function aggregateCareer(
   return { total, matchedGames };
 }
 
+/** Varsity, then JV, then C-Team; other names alphabetically after. */
+function teamRank(name: string): number {
+  if (/varsity/i.test(name)) return 0;
+  if (/\bjv\b|junior varsity/i.test(name)) return 1;
+  if (/\bc[- ]?team\b/i.test(name)) return 2;
+  return 3;
+}
+
 export default async function PlayerStatsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string; pid: string }>;
+  searchParams: Promise<{ team?: string }>;
 }) {
   const { id: teamId, pid: playerId } = await params;
+  const { team: teamParam } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -193,7 +204,8 @@ export default async function PlayerStatsPage({
         entry.number,
       );
       addPlayerStats(schoolTotal, total);
-      schoolRows.push({ entry, total, games: lines.filter((l) => l.stats).length });
+      // Games in the totals: jamborees and scrimmages don't count.
+      schoolRows.push({ entry, total, games: lines.filter((l) => l.stats && countsForSeason(l.game)).length });
     }
     schoolRows.sort(
       (a, b) =>
@@ -202,6 +214,25 @@ export default async function PlayerStatsPage({
     );
   }
   const schoolGames = schoolRows.reduce((n, r) => n + r.games, 0);
+
+  // The same totals split by team (every season on that team combined).
+  const byTeam = new Map<string, { teamId: string; name: string; total: PlayerStats; games: number }>();
+  for (const { entry, total, games } of schoolRows) {
+    let t = byTeam.get(entry.team_id);
+    if (!t) {
+      t = { teamId: entry.team_id, name: entry.team_name, total: makeEmptyPlayerStats(player.name, player.number), games: 0 };
+      byTeam.set(entry.team_id, t);
+    }
+    addPlayerStats(t.total, total);
+    t.games += games;
+  }
+  const teamTotals = [...byTeam.values()].sort(
+    (a, b) => teamRank(a.name) - teamRank(b.name) || a.name.localeCompare(b.name),
+  );
+  const selectedTeam = teamTotals.find((t) => t.teamId === teamParam) ?? null;
+  const shownTotal = selectedTeam?.total ?? schoolTotal;
+  const shownGames = selectedTeam?.games ?? schoolGames;
+  const shownRows = selectedTeam ? schoolRows.filter((r) => r.entry.team_id === selectedTeam.teamId) : schoolRows;
 
   // Plays this player was in, newest game first, with film links where the
   // game has film ready to watch.
@@ -315,16 +346,39 @@ export default async function PlayerStatsPage({
 
         {/* Combined across the school's teams (same athlete) */}
         {onOtherTeams && (
-          <section className="mb-6 rounded-2xl bg-white p-6 shadow-xl">
+          <section id="by-team" className="mb-6 scroll-mt-4 rounded-2xl bg-white p-6 shadow-xl">
             <h2 className="mb-1 text-xl font-bold text-gray-800">
-              All {school?.name ?? "School"} Teams ({schoolGames}{" "}
-              {schoolGames === 1 ? "game" : "games"})
+              {selectedTeam ? selectedTeam.name : `All ${school?.name ?? "School"} Teams`} ({shownGames}{" "}
+              {shownGames === 1 ? "game" : "games"})
             </h2>
             <p className="mb-3 text-xs text-gray-500">
-              {player.name} on every team and season at the school.
+              {selectedTeam
+                ? `${player.name} on ${selectedTeam.name}, every season.`
+                : `${player.name} on every team and season at the school.`}
             </p>
+            <nav className="mb-4 flex flex-wrap gap-2" aria-label="Split by team">
+              {[{ id: null as string | null, label: "All teams" }, ...teamTotals.map((t) => ({ id: t.teamId, label: t.name.replace(/^Woodinville\s+/i, "") }))].map(
+                ({ id, label }) => {
+                  const active = (selectedTeam?.teamId ?? null) === id;
+                  return (
+                    <Link
+                      key={id ?? "all"}
+                      href={`/teams/${teamId}/players/${playerId}${id ? `?team=${id}` : ""}#by-team`}
+                      scroll={false}
+                      replace
+                      aria-current={active ? "page" : undefined}
+                      className={`rounded-full px-4 py-1.5 text-sm font-bold ${
+                        active ? "bg-gradient-to-r from-blue-600 to-purple-600 text-white shadow" : "bg-gray-100 text-gray-700"
+                      }`}
+                    >
+                      {label}
+                    </Link>
+                  );
+                },
+              )}
+            </nav>
             <ul className="mb-4 space-y-1 text-sm">
-              {schoolRows.map(({ entry, games }) => (
+              {shownRows.map(({ entry, games }) => (
                 <li key={entry.id} className="flex justify-between gap-3">
                   {entry.id === player.id ? (
                     <span className="font-semibold">
@@ -346,11 +400,11 @@ export default async function PlayerStatsPage({
                 </li>
               ))}
             </ul>
-            {hasPassing(schoolTotal) ||
-            hasRushing(schoolTotal) ||
-            hasReceiving(schoolTotal) ||
-            hasDefense(schoolTotal) ? (
-              <StatGrid total={schoolTotal} />
+            {hasPassing(shownTotal) ||
+            hasRushing(shownTotal) ||
+            hasReceiving(shownTotal) ||
+            hasDefense(shownTotal) ? (
+              <StatGrid total={shownTotal} />
             ) : (
               <p className="text-sm text-gray-500">No stats yet.</p>
             )}
