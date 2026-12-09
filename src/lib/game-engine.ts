@@ -29,8 +29,7 @@ import type {
 // offense's 17 and 33); the third "line" is the goal line itself.
 export const FIELD_MIN = 0;
 export const FIELD_MAX = 50;
-/** WIAA onside play: from the attempting team's 5, it must reach midfield. */
-export const ONSIDE_SPOT = 5;
+/** WIAA onside play: an untimed down from the attempting team's 5 that must reach midfield. */
 export const MIDFIELD = 25;
 export const FIRST_DOWN_LINES = [17, 33, 50] as const;
 
@@ -299,9 +298,6 @@ export function flagPullCredits(p: Pick<Play, "defender" | "defender2">): [strin
 export function addPlay(state: GameState, input: PlayData): GameState {
   const g = clone(state);
   const playData = normalizePlayData(input);
-  // An onside play is a single down: whatever happens, it's over after this snap.
-  const wasOnside = Boolean(g.onside);
-  delete g.onside;
   // A touchdown logged without yards covers the distance to the end zone.
   const yardsAuto = Boolean(playData.touchdown && !playData.sack && playData.yards === 0);
   if (yardsAuto) playData.yards = Math.max(0, FIELD_MAX - g.lineOfScrimmage);
@@ -323,7 +319,6 @@ export function addPlay(state: GameState, input: PlayData): GameState {
     ...recordMeta(g, input.snapAt),
     ...(yardsAuto ? { yardsAuto: true } : {}),
   };
-  if (wasOnside) play.onside = true;
   g.plays.push(play);
 
   // --- Stat tracking ---
@@ -447,12 +442,6 @@ export function addPlay(state: GameState, input: PlayData): GameState {
     return g;
   }
 
-  if (wasOnside && (playData.isPunt || playData.playType === "punt")) {
-    // No punting on an onside play: it counts as a failed attempt.
-    turnOverAtMidfield(g);
-    return g;
-  }
-
   if (playData.isPunt || playData.playType === "punt") {
     if (g.possession !== "team") {
       g.stats.defense.forcedPunts = (g.stats.defense.forcedPunts || 0) + 1;
@@ -468,12 +457,6 @@ export function addPlay(state: GameState, input: PlayData): GameState {
   // --- Normal field progression ---
   const newLOS = Math.max(FIELD_MIN, Math.min(FIELD_MAX, g.lineOfScrimmage + playData.yards));
   g.lineOfScrimmage = newLOS;
-
-  if (wasOnside && !(newLOS >= MIDFIELD || playData.firstDown)) {
-    // Onside play short of midfield: the defense takes over at midfield.
-    turnOverAtMidfield(g);
-    return g;
-  }
 
   const currentTarget = g.firstDownTarget || getFirstDownTargetLine(newLOS, null);
   const crossedTarget = newLOS >= currentTarget;
@@ -569,14 +552,7 @@ export function recordPenalty(state: GameState, data: PenaltyData): GameState {
   g.firstDownTarget = preservedTarget;
   g.yardsToGo = calculateYardsToFirstDown(newLOS, preservedTarget);
 
-  if (g.onside) {
-    // Onside play: the yardage moves the ball but the down stays a one-play
-    // 4th down to midfield (no automatic first down). Loss of down ends it.
-    g.down = 4;
-    g.firstDownTarget = MIDFIELD;
-    g.yardsToGo = Math.max(0, MIDFIELD - newLOS);
-    if (data.lossOfDown) turnOverAtMidfield(g);
-  } else if (data.automaticFirstDown || newLOS >= preservedTarget) {
+  if (data.automaticFirstDown || newLOS >= preservedTarget) {
     // Automatic first down, or the yardage reached the line to gain.
     g.down = 1;
     g.firstDownTarget = getFirstDownTargetLine(newLOS, null);
@@ -646,7 +622,7 @@ export function handleInterceptionDetails(
  * trailing or tied. Not after a safety (no try follows one).
  */
 export function onsideAvailable(state: GameState): boolean {
-  if (state.half !== 2 || state.isOvertime || state.completed || state.onside) return false;
+  if (state.half !== 2 || state.isOvertime || state.completed) return false;
   if (state.awaitingOvertimeSetup || state.awaitingInterceptionInfo) return false;
   const last = state.plays[state.plays.length - 1];
   if (!last || last.playType !== "point_after" || last.isOvertimeConversion) return false;
@@ -656,28 +632,53 @@ export function onsideAvailable(state: GameState): boolean {
   return state.score[scorer] <= state.score[other];
 }
 
-/** The scoring team keeps the ball for one untimed 4th down from its own 5; midfield to gain. */
-export function startOnside(state: GameState, scorer: Possession): GameState {
+export type OnsideOutcome =
+  | { result: "succeeded"; spot: number; touchdown?: boolean }
+  | { result: "failed" }
+  | { result: "intercepted" };
+
+/**
+ * Record an onside play's result (WIAA: an untimed, one-play 4th down from the
+ * attempting team's 5 that must reach midfield).
+ * - Succeeded: the scorer keeps the ball where it was downed (midfield or
+ *   beyond), 1st down with a new line to gain; or it's a touchdown and the try
+ *   comes next.
+ * - Failed: the other team's ball at midfield, 1st down.
+ * - Intercepted: the other team's ball where the pick is downed (or a pick-six),
+ *   resolved through the usual interception details.
+ */
+export function recordOnside(state: GameState, scorer: Possession, outcome: OnsideOutcome): GameState {
   const g = clone(state);
-  g.possession = scorer;
-  g.down = 4;
-  g.lineOfScrimmage = ONSIDE_SPOT;
-  g.firstDownTarget = MIDFIELD;
-  g.yardsToGo = MIDFIELD - ONSIDE_SPOT;
-  g.onside = true;
-  pushMarker(g, "onside", scorer);
+  const other = flipPossession(scorer);
+  if (outcome.result === "succeeded" && outcome.touchdown) {
+    g.possession = scorer;
+    g.score[scorer] += 6;
+    pushMarker(g, "onside", scorer, { success: true, touchdown: true });
+    return g;
+  }
+  if (outcome.result === "intercepted") {
+    g.possession = scorer;
+    g.awaitingInterceptionInfo = true;
+    g.interceptionTeam = other;
+    pushMarker(g, "onside", scorer, { success: false, interception: true });
+    return g;
+  }
+  const succeeded = outcome.result === "succeeded";
+  const spot = succeeded ? Math.max(MIDFIELD, Math.min(FIELD_MAX - 1, Math.round(outcome.spot))) : MIDFIELD;
+  g.possession = succeeded ? scorer : other;
+  g.down = 1;
+  g.lineOfScrimmage = spot;
+  g.firstDownTarget = getFirstDownTargetLine(spot, null);
+  g.yardsToGo = calculateYardsToFirstDown(spot, g.firstDownTarget);
+  pushMarker(g, "onside", scorer, { success: succeeded, ...(succeeded ? { onsideSpot: spot } : {}) });
   return g;
 }
 
-/** A failed onside play: the other team takes over at midfield. */
-function turnOverAtMidfield(g: GameState): void {
-  const wasTeam = g.possession === "team";
-  g.possession = flipPossession(g.possession);
-  g.down = 1;
-  g.lineOfScrimmage = MIDFIELD;
-  g.firstDownTarget = getFirstDownTargetLine(MIDFIELD, null);
-  g.yardsToGo = calculateYardsToFirstDown(MIDFIELD, g.firstDownTarget);
-  if (!wasTeam) g.stats.defense.turnoversOnDowns = (g.stats.defense.turnoversOnDowns || 0) + 1;
+/** The outcome an onside log entry records. */
+export function onsideOutcomeOf(e: Pick<Play, "success" | "touchdown" | "interception" | "onsideSpot">): OnsideOutcome {
+  if (e.interception) return { result: "intercepted" };
+  if (e.success) return { result: "succeeded", spot: e.onsideSpot ?? MIDFIELD, touchdown: Boolean(e.touchdown) };
+  return { result: "failed" };
 }
 
 /** End the first half. nextPossession receives the ball in the 2nd half. */
@@ -911,7 +912,8 @@ export function awaitingPointAfter(
   const last = lastScoringCheckEntry(state.plays);
   return Boolean(
     last &&
-      !isMarker(last) &&
+      // An onside play is logged as a marker but can end in a touchdown.
+      (!isMarker(last) || last.playType === "onside") &&
       (last.touchdown || last.interceptionReturnTD || last.fumbleReturnTD) &&
       !last.isPointAfter &&
       !last.isOvertimeConversion,
@@ -1042,7 +1044,11 @@ function applyEntry(g: GameState, e: Play, next: Play | undefined, original: Gam
       s = adjustScore(s, e.possession ?? "team", e.points ?? 0);
       break;
     case "onside":
-      s = startOnside(s, e.possession ?? flipPossession(s.possession));
+      s = recordOnside(s, e.possession ?? flipPossession(s.possession), onsideOutcomeOf(e));
+      if (s.awaitingInterceptionInfo) {
+        if (e.interceptionReturnTD) s = handleInterceptionDetails(s, true, 0);
+        else if (e.returnSpot != null) s = handleInterceptionDetails(s, false, e.returnSpot);
+      }
       break;
     case "spot_adjustment":
       s = setSpot(s, {
