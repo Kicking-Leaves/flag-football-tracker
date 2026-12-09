@@ -1,6 +1,7 @@
 "use client";
 
 import { playerLabel, comparePlayers } from "@/lib/types";
+import YardStepper from "./YardStepper";
 import { useState } from "react";
 import { reachToConfirm, shortYards, type Reach } from "@/lib/line-to-gain";
 import type {
@@ -590,25 +591,7 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
                       <p className="mb-1 text-sm font-bold text-amber-900">
                         {isOffense ? "They take over at their own" : "We take over at our own"}
                       </p>
-                      <div className="grid grid-cols-5 items-center gap-1.5">
-                        <button type="button" onClick={() => set(spot - 5)} className="rounded-lg bg-white py-2 font-bold">−5</button>
-                        <button type="button" onClick={() => set(spot - 1)} className="rounded-lg bg-white py-2 font-bold">−1</button>
-                        <input
-                          type="number"
-                          inputMode="numeric"
-                          min={0}
-                          max={49}
-                          value={spot}
-                          onChange={(e) => {
-                            const n = parseInt(e.target.value, 10);
-                            if (Number.isFinite(n)) set(n);
-                          }}
-                          aria-label="Takes over at"
-                          className="w-full rounded-lg border-2 px-1 py-1.5 text-center text-lg font-bold"
-                        />
-                        <button type="button" onClick={() => set(spot + 1)} className="rounded-lg bg-white py-2 font-bold">+1</button>
-                        <button type="button" onClick={() => set(spot + 5)} className="rounded-lg bg-white py-2 font-bold">+5</button>
-                      </div>
+                      <YardStepper value={spot} onChange={set} max={49} label="Takes over at" />
                       <p className="mt-1 text-xs text-amber-900">
                         {spot === cameOut
                           ? `Where it came out (${isOffense ? "their" : "our"} ${cameOut}). Add a return with + .`
@@ -633,17 +616,10 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
                 {choice(!returnTD, "No touchdown", () => setReturnTD(false))}
               </div>
               {!returnTD && (
-                <label className="mt-2 flex items-center gap-2 text-sm text-blue-900">
-                  Takes over at their own
-                  <input
-                    type="number"
-                    value={returnSpot}
-                    min={0}
-                    max={50}
-                    onChange={(e) => setReturnSpot(Math.max(0, Math.min(50, parseInt(e.target.value) || 0)))}
-                    className="w-20 rounded-lg border-2 px-2 py-1 text-center font-bold"
-                  />
-                </label>
+                <div className="mt-2">
+                  <p className="mb-1 text-sm text-blue-900">Takes over at their own</p>
+                  <YardStepper value={returnSpot} onChange={setReturnSpot} label="Takes over at" />
+                </div>
               )}
             </div>
           )}
