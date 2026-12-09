@@ -18,7 +18,8 @@ import InGameStatsPanel from "@/components/game/InGameStatsPanel";
 import PlayByPlay from "@/components/game/PlayByPlay";
 import SpotEditor from "@/components/game/SpotEditor";
 import LogSnap from "@/components/game/LogSnap";
-import { awaitingPointAfter, lastScoringCheckEntry, localIsoTimestamp, onsideAvailable } from "@/lib/game-engine";
+import { awaitingPointAfter, lastScoringCheckEntry, localIsoTimestamp, MIDFIELD, onsideAvailable, type OnsideOutcome } from "@/lib/game-engine";
+import YardStepper from "@/components/game/YardStepper";
 import type { GameState, Possession } from "@/lib/types";
 
 interface GameTrackerProps {
@@ -73,6 +74,9 @@ export default function GameTracker({
   const [mode, setMode] = useState<Mode>("normal");
   const [showSettings, setShowSettings] = useState(false);
   const [showEndHalfDialog, setShowEndHalfDialog] = useState(false);
+  // Onside play card: Succeeded opens the downed-at spot picker.
+  const [onsideSucceeded, setOnsideSucceeded] = useState(false);
+  const [onsideSpot, setOnsideSpot] = useState(MIDFIELD);
   const [endHalfReceiver, setEndHalfReceiver] = useState<Possession>("team");
   const [showUndoConfirm, setShowUndoConfirm] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -252,44 +256,70 @@ export default function GameTracker({
         ) : (
           <>
             {/* WIAA onside play: offered after the try to a trailing or tied scorer. */}
-            {onsideScorer && (
-              <div className="mb-4 rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 shadow-xl">
-                <p className="font-bold text-amber-900">
-                  Onside play by {onsideScorer === "team" ? teamName : opponentName}?
-                </p>
-                <p className="mt-1 text-sm text-amber-900">
-                  Final two minutes, untimed down: reach midfield to keep the ball. Either way the next snap is at
-                  midfield.
-                </p>
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      game.recordOnside(onsideScorer, true);
-                      backToTop();
-                    }}
-                    className="rounded-xl bg-green-600 py-3 font-bold text-white"
-                  >
-                    Succeeded
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      game.recordOnside(onsideScorer, false);
-                      backToTop();
-                    }}
-                    className="rounded-xl bg-red-600 py-3 font-bold text-white"
-                  >
-                    Failed
-                  </button>
+            {onsideScorer && (() => {
+              const scorerName = onsideScorer === "team" ? teamName : opponentName;
+              const otherName = onsideScorer === "team" ? opponentName : teamName;
+              const done = (outcome: OnsideOutcome) => {
+                game.recordOnside(onsideScorer, outcome);
+                setOnsideSucceeded(false);
+                setOnsideSpot(MIDFIELD);
+                backToTop();
+              };
+              return (
+                <div className="mb-4 rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 shadow-xl">
+                  <p className="font-bold text-amber-900">Onside play by {scorerName}?</p>
+                  <p className="mt-1 text-sm text-amber-900">
+                    Final two minutes, untimed down from {onsideScorer === "team" ? "our" : "their"} own 5: reach midfield
+                    to keep the ball.
+                  </p>
+                  {!onsideSucceeded ? (
+                    <>
+                      <div className="mt-3 grid grid-cols-3 gap-2">
+                        <button type="button" onClick={() => setOnsideSucceeded(true)} className="rounded-xl bg-green-600 py-3 font-bold text-white">
+                          Succeeded
+                        </button>
+                        <button type="button" onClick={() => done({ result: "failed" })} className="rounded-xl bg-red-600 py-3 font-bold text-white">
+                          Failed
+                        </button>
+                        <button type="button" onClick={() => done({ result: "intercepted" })} className="rounded-xl bg-blue-600 py-3 font-bold text-white">
+                          Intercepted
+                        </button>
+                      </div>
+                      <p className="mt-2 text-xs text-amber-800">
+                        Failed: {otherName} ball at midfield. Intercepted: {otherName} ball where it&apos;s downed. No onside
+                        play? Just log the next play.
+                      </p>
+                    </>
+                  ) : (
+                    <div className="mt-3">
+                      <p className="mb-1 text-sm font-bold text-amber-900">
+                        Downed at {onsideScorer === "team" ? "our" : "their"} own (25 is midfield)
+                      </p>
+                      <YardStepper value={onsideSpot} onChange={setOnsideSpot} min={MIDFIELD} max={49} label="Downed at" />
+                      <div className="mt-3 grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => done({ result: "succeeded", spot: onsideSpot })}
+                          className="rounded-xl bg-green-600 py-3 font-bold text-white"
+                        >
+                          1st down on the {onsideSpot}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => done({ result: "succeeded", spot: onsideSpot, touchdown: true })}
+                          className="rounded-xl bg-amber-500 py-3 font-bold text-white"
+                        >
+                          Touchdown
+                        </button>
+                      </div>
+                      <button type="button" onClick={() => setOnsideSucceeded(false)} className="mt-2 text-sm font-semibold text-amber-900 underline">
+                        Back
+                      </button>
+                    </div>
+                  )}
                 </div>
-                <p className="mt-2 text-xs text-amber-800">
-                  Succeeded: {onsideScorer === "team" ? teamName : opponentName} ball at midfield. Failed:{" "}
-                  {onsideScorer === "team" ? opponentName : teamName} ball at midfield. No onside play? Just log the next
-                  play.
-                </p>
-              </div>
-            )}
+              );
+            })()}
 
             {/* Mode selector — hidden during forced point-after. */}
             {!needsPointAfter && (

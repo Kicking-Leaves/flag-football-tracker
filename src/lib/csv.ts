@@ -240,7 +240,11 @@ export function describeResult(
   if (p.playType === "overtime_start") return `${side(p.possession)} goes first`;
   if (p.playType === "onside") {
     const other = side(p.possession === "team" ? "opponent" : "team");
-    return p.success ? `${side(p.possession)} succeeded: keeps the ball at midfield` : `${side(p.possession)} failed: ${other} ball at midfield`;
+    if (p.interception) return `${side(p.possession)} intercepted: ${other} ball${p.interceptionReturnTD ? ", returned for a touchdown" : p.returnSpot != null ? ` at its ${p.returnSpot}` : ""}`;
+    if (p.success && p.touchdown) return `${side(p.possession)} succeeded: touchdown`;
+    return p.success
+      ? `${side(p.possession)} succeeded: ball on the ${p.onsideSpot ?? 25}, 1st down`
+      : `${side(p.possession)} failed: ${other} ball at midfield`;
   }
   if (p.playType === "spot_adjustment") {
     const togo = (p.firstDownTarget ?? 0) >= 50 ? "goal" : String(p.yardsToGo);

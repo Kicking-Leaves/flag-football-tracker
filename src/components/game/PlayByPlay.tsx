@@ -3,7 +3,8 @@
 import { playerLabel } from "@/lib/types";
 import { useMemo, useState } from "react";
 import type { GameState, Play, Possession, TryPoints } from "@/lib/types";
-import { isMarker, replayTimeline } from "@/lib/game-engine";
+import { isMarker, onsideOutcomeOf, replayTimeline } from "@/lib/game-engine";
+import YardStepper from "./YardStepper";
 import { describePlayType, describeResult } from "@/lib/csv";
 import PlayEntry, { type PlayEntryResult } from "./PlayEntry";
 import PenaltyEntry from "./PenaltyEntry";
@@ -246,6 +247,17 @@ function EntryEditor({
   const [possession, setPossession] = useState<Possession>(e.possession ?? "team");
   const [attempt, setAttempt] = useState<TryPoints>(e.attempt ?? 2);
   const [success, setSuccess] = useState(e.success ?? true);
+  // Onside entry: its outcome (see onsideOutcomeOf).
+  const [onside, setOnside] = useState(() => {
+    const o = onsideOutcomeOf(e);
+    return {
+      result: o.result,
+      spot: o.result === "succeeded" ? o.spot : 25,
+      touchdown: o.result === "succeeded" && Boolean(o.touchdown),
+      pickSix: Boolean(e.interceptionReturnTD),
+      pickSpot: e.returnSpot ?? 25,
+    };
+  });
   const [points, setPoints] = useState(e.points ?? 1);
   const roster = state.roster ?? [];
   const base = identity(e);
@@ -388,13 +400,55 @@ function EntryEditor({
       <div className="rounded-2xl bg-white p-6 shadow-xl">
         {sidePicker(label)}
         {e.playType === "onside" && (
-          <div className="mb-4 grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => setSuccess(true)} className={`rounded-xl py-3 font-bold ${success ? "bg-green-600 text-white" : "bg-gray-100"}`}>
-              Succeeded
-            </button>
-            <button type="button" onClick={() => setSuccess(false)} className={`rounded-xl py-3 font-bold ${!success ? "bg-red-600 text-white" : "bg-gray-100"}`}>
-              Failed
-            </button>
+          <div className="mb-4">
+            <div className="grid grid-cols-3 gap-2">
+              {(["succeeded", "failed", "intercepted"] as const).map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => setOnside((o) => ({ ...o, result: r }))}
+                  className={`rounded-xl py-3 font-bold capitalize ${onside.result === r ? "bg-amber-500 text-white" : "bg-gray-100"}`}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+            {onside.result === "succeeded" && (
+              <div className="mt-3">
+                <div className="mb-2 grid grid-cols-2 gap-2">
+                  <button type="button" onClick={() => setOnside((o) => ({ ...o, touchdown: false }))} className={`rounded-xl py-2 font-bold ${!onside.touchdown ? "bg-green-600 text-white" : "bg-gray-100"}`}>
+                    1st down
+                  </button>
+                  <button type="button" onClick={() => setOnside((o) => ({ ...o, touchdown: true }))} className={`rounded-xl py-2 font-bold ${onside.touchdown ? "bg-green-600 text-white" : "bg-gray-100"}`}>
+                    Touchdown
+                  </button>
+                </div>
+                {!onside.touchdown && (
+                  <>
+                    <p className="mb-1 text-sm font-bold text-gray-700">Downed at their own (25 is midfield)</p>
+                    <YardStepper value={onside.spot} onChange={(v) => setOnside((o) => ({ ...o, spot: v }))} min={25} max={49} label="Downed at" />
+                  </>
+                )}
+              </div>
+            )}
+            {onside.result === "intercepted" && (
+              <div className="mt-3">
+                <div className="mb-2 grid grid-cols-2 gap-2">
+                  <button type="button" onClick={() => setOnside((o) => ({ ...o, pickSix: false }))} className={`rounded-xl py-2 font-bold ${!onside.pickSix ? "bg-blue-600 text-white" : "bg-gray-100"}`}>
+                    Downed
+                  </button>
+                  <button type="button" onClick={() => setOnside((o) => ({ ...o, pickSix: true }))} className={`rounded-xl py-2 font-bold ${onside.pickSix ? "bg-blue-600 text-white" : "bg-gray-100"}`}>
+                    Returned for TD
+                  </button>
+                </div>
+                {!onside.pickSix && (
+                  <>
+                    <p className="mb-1 text-sm font-bold text-gray-700">Intercepting team takes over at its own</p>
+                    <YardStepper value={onside.pickSpot} onChange={(v) => setOnside((o) => ({ ...o, pickSpot: v }))} max={49} label="Takes over at" />
+                  </>
+                )}
+              </div>
+            )}
           </div>
         )}
         {e.playType === "score_adjustment" && (
@@ -415,7 +469,16 @@ function EntryEditor({
               ...e,
               possession,
               ...(e.playType === "score_adjustment" ? { points } : {}),
-              ...(e.playType === "onside" ? { success } : {}),
+              ...(e.playType === "onside"
+                ? {
+                    success: onside.result === "succeeded",
+                    touchdown: onside.result === "succeeded" && onside.touchdown ? true : undefined,
+                    interception: onside.result === "intercepted" ? true : undefined,
+                    onsideSpot: onside.result === "succeeded" && !onside.touchdown ? onside.spot : undefined,
+                    interceptionReturnTD: onside.result === "intercepted" && onside.pickSix ? true : undefined,
+                    returnSpot: onside.result === "intercepted" && !onside.pickSix ? onside.pickSpot : undefined,
+                  }
+                : {}),
             })
           }
           className="w-full rounded-2xl bg-blue-600 py-4 text-lg font-bold text-white"

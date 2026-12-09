@@ -632,20 +632,53 @@ export function onsideAvailable(state: GameState): boolean {
   return state.score[scorer] <= state.score[other];
 }
 
+export type OnsideOutcome =
+  | { result: "succeeded"; spot: number; touchdown?: boolean }
+  | { result: "failed" }
+  | { result: "intercepted" };
+
 /**
- * Record an onside play's result. It's an untimed down, so only the outcome
- * is logged: either way the ball is next snapped at midfield, by the scorer
- * (succeeded) or by the other team (failed), 1st down.
+ * Record an onside play's result (WIAA: an untimed, one-play 4th down from the
+ * attempting team's 5 that must reach midfield).
+ * - Succeeded: the scorer keeps the ball where it was downed (midfield or
+ *   beyond), 1st down with a new line to gain; or it's a touchdown and the try
+ *   comes next.
+ * - Failed: the other team's ball at midfield, 1st down.
+ * - Intercepted: the other team's ball where the pick is downed (or a pick-six),
+ *   resolved through the usual interception details.
  */
-export function recordOnside(state: GameState, scorer: Possession, succeeded: boolean): GameState {
+export function recordOnside(state: GameState, scorer: Possession, outcome: OnsideOutcome): GameState {
   const g = clone(state);
-  g.possession = succeeded ? scorer : flipPossession(scorer);
+  const other = flipPossession(scorer);
+  if (outcome.result === "succeeded" && outcome.touchdown) {
+    g.possession = scorer;
+    g.score[scorer] += 6;
+    pushMarker(g, "onside", scorer, { success: true, touchdown: true });
+    return g;
+  }
+  if (outcome.result === "intercepted") {
+    g.possession = scorer;
+    g.awaitingInterceptionInfo = true;
+    g.interceptionTeam = other;
+    pushMarker(g, "onside", scorer, { success: false, interception: true });
+    return g;
+  }
+  const succeeded = outcome.result === "succeeded";
+  const spot = succeeded ? Math.max(MIDFIELD, Math.min(FIELD_MAX - 1, Math.round(outcome.spot))) : MIDFIELD;
+  g.possession = succeeded ? scorer : other;
   g.down = 1;
-  g.lineOfScrimmage = MIDFIELD;
-  g.firstDownTarget = getFirstDownTargetLine(MIDFIELD, null);
-  g.yardsToGo = calculateYardsToFirstDown(MIDFIELD, g.firstDownTarget);
-  pushMarker(g, "onside", scorer, { success: succeeded });
+  g.lineOfScrimmage = spot;
+  g.firstDownTarget = getFirstDownTargetLine(spot, null);
+  g.yardsToGo = calculateYardsToFirstDown(spot, g.firstDownTarget);
+  pushMarker(g, "onside", scorer, { success: succeeded, ...(succeeded ? { onsideSpot: spot } : {}) });
   return g;
+}
+
+/** The outcome an onside log entry records. */
+export function onsideOutcomeOf(e: Pick<Play, "success" | "touchdown" | "interception" | "onsideSpot">): OnsideOutcome {
+  if (e.interception) return { result: "intercepted" };
+  if (e.success) return { result: "succeeded", spot: e.onsideSpot ?? MIDFIELD, touchdown: Boolean(e.touchdown) };
+  return { result: "failed" };
 }
 
 /** End the first half. nextPossession receives the ball in the 2nd half. */
@@ -879,7 +912,8 @@ export function awaitingPointAfter(
   const last = lastScoringCheckEntry(state.plays);
   return Boolean(
     last &&
-      !isMarker(last) &&
+      // An onside play is logged as a marker but can end in a touchdown.
+      (!isMarker(last) || last.playType === "onside") &&
       (last.touchdown || last.interceptionReturnTD || last.fumbleReturnTD) &&
       !last.isPointAfter &&
       !last.isOvertimeConversion,
@@ -1010,7 +1044,11 @@ function applyEntry(g: GameState, e: Play, next: Play | undefined, original: Gam
       s = adjustScore(s, e.possession ?? "team", e.points ?? 0);
       break;
     case "onside":
-      s = recordOnside(s, e.possession ?? flipPossession(s.possession), Boolean(e.success));
+      s = recordOnside(s, e.possession ?? flipPossession(s.possession), onsideOutcomeOf(e));
+      if (s.awaitingInterceptionInfo) {
+        if (e.interceptionReturnTD) s = handleInterceptionDetails(s, true, 0);
+        else if (e.returnSpot != null) s = handleInterceptionDetails(s, false, e.returnSpot);
+      }
       break;
     case "spot_adjustment":
       s = setSpot(s, {

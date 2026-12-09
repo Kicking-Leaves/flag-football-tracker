@@ -299,6 +299,8 @@ export interface Play {
    * zone, so it's recalculated when the game is replayed after an edit.
    */
   yardsAuto?: boolean;
+  /** Onside play that succeeded: where the ball was downed (attempting team's yard line). */
+  onsideSpot?: number;
   touchdown?: boolean;
   turnover?: boolean;
   interception?: boolean;
