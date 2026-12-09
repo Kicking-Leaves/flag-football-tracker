@@ -28,7 +28,7 @@ export type GameAction =
   | { type: "START_OVERTIME"; payload: { firstOffense: Possession } }
   | { type: "HANDLE_OT_CONVERSION"; payload: OTConversionData }
   | { type: "TRIGGER_OT_SETUP" }
-  | { type: "START_ONSIDE"; payload: { scorer: Possession } }
+  | { type: "RECORD_ONSIDE"; payload: { scorer: Possession; succeeded: boolean } }
   | { type: "MARK_COMPLETED" }
   | { type: "REOPEN_GAME" }
   | {
@@ -62,8 +62,8 @@ function reducer(state: GameState, action: GameAction): GameState {
       return engine.handleOvertimeConversion(state, action.payload);
     case "TRIGGER_OT_SETUP":
       return engine.triggerOvertimeSetup(state);
-    case "START_ONSIDE":
-      return engine.startOnside(state, action.payload.scorer);
+    case "RECORD_ONSIDE":
+      return engine.recordOnside(state, action.payload.scorer, action.payload.succeeded);
     case "MARK_COMPLETED":
       return engine.markGameCompleted(state);
     case "REOPEN_GAME":
@@ -154,9 +154,9 @@ export function useGameReducer(
     () => dispatch({ type: "TRIGGER_OT_SETUP" }),
     [],
   );
-  /** WIAA onside play: the team that just scored keeps the ball for one 4th down from its 5. */
-  const startOnside = useCallback(
-    (scorer: Possession) => dispatch({ type: "START_ONSIDE", payload: { scorer } }),
+  /** WIAA onside play (untimed): log whether the team that just scored kept the ball. */
+  const recordOnside = useCallback(
+    (scorer: Possession, succeeded: boolean) => dispatch({ type: "RECORD_ONSIDE", payload: { scorer, succeeded } }),
     [],
   );
   const markCompleted = useCallback(
@@ -202,7 +202,7 @@ export function useGameReducer(
     startOvertime,
     handleOTConversion,
     triggerOTSetup,
-    startOnside,
+    recordOnside,
     markCompleted,
     reopenGame,
     adjustScore,

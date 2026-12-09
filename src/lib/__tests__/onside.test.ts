@@ -1,109 +1,68 @@
 import { describe, expect, it } from "vitest";
-import {
-  addPlay,
-  adjustScore,
-  endHalf,
-  handleInterceptionDetails,
-  onsideAvailable,
-  rebuildGame,
-  recordPenalty,
-  recordPointAfter,
-  startOnside,
-  undoLastPlay,
-} from "../game-engine";
+import { addPlay, adjustScore, endHalf, onsideAvailable, rebuildGame, recordOnside, recordPointAfter, undoLastPlay } from "../game-engine";
+import { describeResult } from "../csv";
 import type { GameState, PlayData } from "../types";
 import { makeGameState, PLAYER_QB, PLAYER_WR } from "./helpers";
 
-const pass = (yards: number, o: Partial<PlayData> = {}): PlayData => ({
-  possession: "team",
-  playType: "pass",
-  yards,
-  complete: true,
-  passer: PLAYER_QB.id,
-  receiver: PLAYER_WR.id,
-  ...o,
-});
+const td: PlayData = { possession: "team", playType: "pass", yards: 45, complete: true, touchdown: true, passer: PLAYER_QB.id, receiver: PLAYER_WR.id };
 
-/** 2nd half, we're down 7-14, we score a TD and kick the 1: 13-14 with the try logged. */
-function afterOurTry(score = { team: 7, opponent: 14 }): GameState {
+/** 2nd half: we score a TD and the automatic 1 from a 7-14 hole (score logged as adjustments). */
+function afterOurTry(score = { team: 0, opponent: 14 }): GameState {
   let g = endHalf(makeGameState({ firstPossession: "team" }), "team");
   if (score.team) g = adjustScore(g, "team", score.team);
   if (score.opponent) g = adjustScore(g, "opponent", score.opponent);
-  g = addPlay(g, pass(45, { touchdown: true }));
+  g = addPlay(g, td);
   return recordPointAfter(g, { type: 1, success: true });
 }
 
-describe("onside play", () => {
+const field = (g: GameState) => [g.possession, g.down, g.lineOfScrimmage, g.firstDownTarget, g.yardsToGo];
+
+describe("onside play (untimed: succeeded or failed)", () => {
   it("is offered after the try to a trailing or tied scorer in the 2nd half", () => {
-    expect(onsideAvailable(afterOurTry())).toBe(true); // 14-14 after the 1: tied
-    expect(onsideAvailable(afterOurTry({ team: 0, opponent: 14 }))).toBe(true); // 7-14: trailing
+    expect(onsideAvailable(afterOurTry())).toBe(true); // 7-14
+    expect(onsideAvailable(afterOurTry({ team: 7, opponent: 14 }))).toBe(true); // 14-14
   });
 
   it("isn't offered to the leader, in the 1st half, or once play goes on", () => {
     expect(onsideAvailable(afterOurTry({ team: 14, opponent: 0 }))).toBe(false);
-    let first = addPlay(makeGameState({ score: { team: 0, opponent: 14 } }), pass(45, { touchdown: true }));
-    first = recordPointAfter(first, { type: 1, success: true });
+    let first = adjustScore(makeGameState(), "opponent", 14);
+    first = recordPointAfter(addPlay(first, td), { type: 1, success: true });
     expect(onsideAvailable(first)).toBe(false);
-    const later = addPlay(afterOurTry(), { possession: "opponent", playType: "run", yards: 3 });
-    expect(onsideAvailable(later)).toBe(false);
+    expect(onsideAvailable(addPlay(afterOurTry(), { possession: "opponent", playType: "run", yards: 3 }))).toBe(false);
+    expect(onsideAvailable(recordOnside(afterOurTry(), "team", false))).toBe(false);
   });
 
-  it("starts as our 4th down at our 5 with midfield to gain", () => {
-    const g = startOnside(afterOurTry(), "team");
-    expect([g.possession, g.down, g.lineOfScrimmage, g.firstDownTarget, g.yardsToGo, g.onside]).toEqual(["team", 4, 5, 25, 20, true]);
-    expect(onsideAvailable(g)).toBe(false);
+  it("succeeded: our ball at midfield, 1st down", () => {
+    expect(field(recordOnside(afterOurTry(), "team", true))).toEqual(["team", 1, 25, 33, 8]);
   });
 
-  it("reaching midfield keeps the ball with a new line to gain", () => {
-    const g = addPlay(startOnside(afterOurTry(), "team"), pass(22));
-    expect([g.possession, g.down, g.lineOfScrimmage, g.firstDownTarget, g.onside]).toEqual(["team", 1, 27, 33, undefined]);
-    expect(g.plays[g.plays.length - 1].onside).toBe(true);
+  it("failed: their ball at midfield, 1st down", () => {
+    expect(field(recordOnside(afterOurTry(), "team", false))).toEqual(["opponent", 1, 25, 33, 8]);
   });
 
-  it("short of midfield, they take over at midfield", () => {
-    const g = addPlay(startOnside(afterOurTry(), "team"), pass(15));
-    expect([g.possession, g.down, g.lineOfScrimmage, g.firstDownTarget, g.yardsToGo, g.onside]).toEqual(["opponent", 1, 25, 33, 8, undefined]);
-  });
-
-  it("an incompletion fails too", () => {
-    const g = addPlay(startOnside(afterOurTry(), "team"), pass(0, { complete: false, receiver: null }));
-    expect([g.possession, g.lineOfScrimmage]).toEqual(["opponent", 25]);
-  });
-
-  it("a pick is spotted where it's downed, not at midfield", () => {
-    let g = addPlay(startOnside(afterOurTry(), "team"), pass(0, { complete: false, interception: true, receiver: null }));
-    g = handleInterceptionDetails(g, false, 12);
-    expect([g.possession, g.lineOfScrimmage]).toEqual(["opponent", 12]);
-  });
-
-  it("a touchdown on the onside play scores", () => {
-    const g = addPlay(startOnside(afterOurTry(), "team"), pass(45, { touchdown: true }));
-    expect(g.score.team).toBe(20);
-  });
-
-  it("a defensive penalty moves the ball but doesn't convert the down", () => {
-    const g = recordPenalty(startOnside(afterOurTry(), "team"), { yards: 10, onOffense: false, lossOfDown: false, automaticFirstDown: true });
-    expect([g.possession, g.down, g.lineOfScrimmage, g.firstDownTarget, g.yardsToGo, g.onside]).toEqual(["team", 4, 15, 25, 10, true]);
-  });
-
-  it("the opponent can try one too", () => {
-    let g = endHalf(makeGameState({ score: { team: 14, opponent: 7 } }), "opponent");
+  it("works for the opponent too", () => {
+    let g = adjustScore(endHalf(makeGameState(), "opponent"), "team", 14);
     g = addPlay(g, { possession: "opponent", playType: "run", yards: 45, touchdown: true });
     g = recordPointAfter(g, { type: 1, success: true });
     expect(onsideAvailable(g)).toBe(true);
-    g = addPlay(startOnside(g, "opponent"), { possession: "opponent", playType: "run", yards: 10 });
-    expect([g.possession, g.lineOfScrimmage]).toEqual(["team", 25]);
+    expect(field(recordOnside(g, "opponent", false))).toEqual(["team", 1, 25, 33, 8]);
+    expect(field(recordOnside(g, "opponent", true))).toEqual(["opponent", 1, 25, 33, 8]);
   });
 
-  it("undo and rebuilding the log give the same state", () => {
+  it("doesn't change the score", () => {
+    const g = afterOurTry();
+    expect(recordOnside(g, "team", true).score).toEqual(g.score);
+  });
+
+  it("is logged, described, undone and replayed", () => {
     const start = afterOurTry();
-    const onside = startOnside(start, "team");
-    expect(undoLastPlay(onside).possession).toBe("opponent");
-    expect(undoLastPlay(onside).onside).toBeUndefined();
-    const failed = addPlay(onside, pass(10));
-    const rebuilt = rebuildGame(failed);
-    expect([rebuilt.possession, rebuilt.lineOfScrimmage, rebuilt.score]).toEqual([failed.possession, failed.lineOfScrimmage, failed.score]);
-    const pending = rebuildGame(onside);
-    expect([pending.possession, pending.down, pending.lineOfScrimmage, pending.onside]).toEqual(["team", 4, 5, true]);
+    const g = recordOnside(start, "team", false);
+    const entry = g.plays[g.plays.length - 1];
+    expect([entry.playType, entry.possession, entry.success]).toEqual(["onside", "team", false]);
+    expect(describeResult(entry, { team: "Us", opponent: "Them" })).toBe("Us failed: Them ball at midfield");
+    expect(field(undoLastPlay(g))).toEqual(field(start));
+    expect(field(rebuildGame(g))).toEqual(field(g));
+    const ok = recordOnside(start, "team", true);
+    expect(field(rebuildGame(ok))).toEqual(field(ok));
   });
 });

@@ -299,8 +299,6 @@ export interface Play {
    * zone, so it's recalculated when the game is replayed after an edit.
    */
   yardsAuto?: boolean;
-  /** The snap was an onside play (one 4th down from the 5 to reach midfield). */
-  onside?: boolean;
   touchdown?: boolean;
   turnover?: boolean;
   interception?: boolean;
@@ -403,8 +401,6 @@ export interface GameState {
   overtimeFirstOffense: Possession | null;
 
   awaitingOvertimeSetup?: boolean;
-  /** An onside play is next: one untimed 4th down from the 5 that must reach midfield. */
-  onside?: boolean;
   awaitingOvertimeConversion?: boolean;
   awaitingInterceptionInfo?: boolean;
   interceptionTeam?: Possession;

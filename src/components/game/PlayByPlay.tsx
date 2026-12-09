@@ -387,6 +387,16 @@ function EntryEditor({
     body = (
       <div className="rounded-2xl bg-white p-6 shadow-xl">
         {sidePicker(label)}
+        {e.playType === "onside" && (
+          <div className="mb-4 grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => setSuccess(true)} className={`rounded-xl py-3 font-bold ${success ? "bg-green-600 text-white" : "bg-gray-100"}`}>
+              Succeeded
+            </button>
+            <button type="button" onClick={() => setSuccess(false)} className={`rounded-xl py-3 font-bold ${!success ? "bg-red-600 text-white" : "bg-gray-100"}`}>
+              Failed
+            </button>
+          </div>
+        )}
         {e.playType === "score_adjustment" && (
           <label className="mb-4 flex items-center gap-2 font-bold text-gray-700">
             Points
@@ -400,7 +410,14 @@ function EntryEditor({
         )}
         <button
           type="button"
-          onClick={() => onSave({ ...e, possession, ...(e.playType === "score_adjustment" ? { points } : {}) })}
+          onClick={() =>
+            onSave({
+              ...e,
+              possession,
+              ...(e.playType === "score_adjustment" ? { points } : {}),
+              ...(e.playType === "onside" ? { success } : {}),
+            })
+          }
           className="w-full rounded-2xl bg-blue-600 py-4 text-lg font-bold text-white"
         >
           Save
