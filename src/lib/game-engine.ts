@@ -245,7 +245,14 @@ function normalizePlayData(input: PlayData): PlayData {
     delete d.fumble;
     if (!d.sack) d.flagPull = false;
   }
-  if (d.interception) delete d.fumble;
+  if (d.interception) {
+    delete d.fumble;
+    // A picked-off pass is incomplete: no completion, catch or yards for the offense.
+    if (d.playType === "pass") {
+      d.complete = false;
+      d.receiver = null;
+    }
+  }
   // A return spot only means something on a lost fumble here (interceptions
   // record theirs in handleInterceptionDetails).
   if (d.fumble !== "lost") {
