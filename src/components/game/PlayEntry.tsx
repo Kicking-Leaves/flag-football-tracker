@@ -171,6 +171,9 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
       }
       if (patch.touchdown || patch.interception || patch.passDeflection) next.sack = null;
       if (patch.interception) {
+        // A picked-off pass isn't a completion.
+        next.complete = false;
+        next.passDeflection = false;
         next.fumble = null;
         if (!isOffense) next.flagPull = false;
       }
@@ -186,7 +189,10 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
         next.touchdown = false;
         if (!isOffense) next.flagPull = false;
       }
-      if (patch.complete === true) next.passDeflection = false;
+      if (patch.complete === true) {
+        next.passDeflection = false;
+        next.interception = false;
+      }
       if (patch.complete === false) {
         next.fumble = null;
         // The ball's dead when it lands: no flag to pull.
