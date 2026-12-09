@@ -172,10 +172,23 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
       }
       if (patch.touchdown || patch.interception || patch.passDeflection) next.sack = null;
       if (patch.interception) {
+        // A picked-off pass isn't a completion.
+        next.complete = false;
+        next.passDeflection = false;
         next.fumble = null;
         if (!isOffense) next.flagPull = false;
       }
-      if (patch.fumble === "lost") next.touchdown = false;
+      // A safety ends the play in the offense's end zone: no score for them, no pick.
+      if (patch.safety) {
+        next.touchdown = false;
+        next.interception = false;
+        if (next.fumble === "lost") next.fumble = null;
+      }
+      if (patch.touchdown || patch.interception) next.safety = false;
+      if (patch.fumble === "lost") {
+        next.touchdown = false;
+        next.safety = false;
+      }
       if (patch.touchdown) {
         if (next.fumble === "lost") next.fumble = null;
         if (!isOffense) next.flagPull = false;
@@ -187,7 +200,10 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
         next.touchdown = false;
         if (!isOffense) next.flagPull = false;
       }
-      if (patch.complete === true) next.passDeflection = false;
+      if (patch.complete === true) {
+        next.passDeflection = false;
+        next.interception = false;
+      }
       if (patch.complete === false) {
         next.fumble = null;
         // The ball's dead when it lands: no flag to pull.
@@ -276,7 +292,7 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
       touchdown: (flags.touchdown || confirmedTD) && fumble !== "lost" && !isSack,
       interception: playType === "pass" && flags.interception,
       flagPull: !isOffense && !isCoverageSack && !incompletePass && flags.flagPull,
-      safety: isOffense && flags.safety,
+      safety: flags.safety,
       passDeflection: !isOffense && playType === "pass" && flags.passDeflection,
       ...(isSack ? { sack: true, sackType: flags.sack ?? "player" } : {}),
       ...(fumble ? { fumble } : {}),
@@ -514,7 +530,9 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
               toggle("fumble", flags.fumble !== null, "bg-amber-600", "Fumble", () =>
                 update({ fumble: flags.fumble ? null : "dead" }),
               )}
-            {isOffense && toggle("safety", flags.safety, "bg-purple-600", "Safety", () => update({ safety: !flags.safety }))}
+            {toggle("safety", flags.safety, isOffense ? "bg-red-600" : "bg-purple-600", isOffense ? "Safety (+2 them)" : "Safety (+2 us)", () =>
+              update({ safety: !flags.safety }),
+            )}
             {!isOffense && playType === "pass" && !isSack &&
               toggle("pd", flags.passDeflection, "bg-orange-600", "Pass Deflection", () =>
                 update({ passDeflection: !flags.passDeflection }),
