@@ -377,7 +377,13 @@ function EntryEditor({
   } else {
     // End of half, start of overtime, score change.
     const label =
-      e.playType === "half_end" ? "Who receives in the 2nd half?" : e.playType === "overtime_start" ? "Who goes first in overtime?" : "Score change for";
+      e.playType === "half_end"
+        ? "Who receives in the 2nd half?"
+        : e.playType === "overtime_start"
+          ? "Who goes first in overtime?"
+          : e.playType === "onside"
+            ? "Who tried the onside play?"
+            : "Score change for";
     body = (
       <div className="rounded-2xl bg-white p-6 shadow-xl">
         {sidePicker(label)}

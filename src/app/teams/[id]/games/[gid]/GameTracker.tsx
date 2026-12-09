@@ -18,7 +18,7 @@ import InGameStatsPanel from "@/components/game/InGameStatsPanel";
 import PlayByPlay from "@/components/game/PlayByPlay";
 import SpotEditor from "@/components/game/SpotEditor";
 import LogSnap from "@/components/game/LogSnap";
-import { awaitingPointAfter, lastScoringCheckEntry, localIsoTimestamp } from "@/lib/game-engine";
+import { awaitingPointAfter, lastScoringCheckEntry, localIsoTimestamp, onsideAvailable } from "@/lib/game-engine";
 import type { GameState, Possession } from "@/lib/types";
 
 interface GameTrackerProps {
@@ -129,6 +129,10 @@ export default function GameTracker({
   function backToTop() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
+
+  // Who could try a WIAA onside play now (the team that just scored, if behind or tied).
+  const lastEntry = state.plays[state.plays.length - 1];
+  const onsideScorer = onsideAvailable(state) ? (lastEntry?.possession ?? null) : null;
 
   // The down and spot only mean something while a regulation down is live.
   const canSetSpot =
@@ -247,6 +251,38 @@ export default function GameTracker({
           </div>
         ) : (
           <>
+            {/* WIAA onside play: offered after the try to a trailing or tied scorer. */}
+            {onsideScorer && (
+              <div className="mb-4 rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 shadow-xl">
+                <p className="font-bold text-amber-900">Onside play?</p>
+                <p className="mt-1 text-sm text-amber-900">
+                  In the final two minutes, {onsideScorer === "team" ? teamName : opponentName} can keep the ball: one
+                  untimed 4th down from {onsideScorer === "team" ? "our" : "their"} own 5. Reach midfield to keep it;
+                  short of it, {onsideScorer === "team" ? opponentName : teamName} takes over at midfield.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    game.startOnside(onsideScorer);
+                    backToTop();
+                  }}
+                  className="mt-3 w-full rounded-xl bg-amber-500 py-3 font-bold text-white"
+                >
+                  {onsideScorer === "team" ? "We're trying" : "They're trying"} an onside play
+                </button>
+                <p className="mt-2 text-xs text-amber-800">Otherwise just log the next play as usual.</p>
+              </div>
+            )}
+            {state.onside && (
+              <div className="mb-4 rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 text-sm text-amber-900 shadow-xl">
+                <p className="font-bold">Onside play: one untimed 4th down</p>
+                <p className="mt-1">
+                  Reach midfield (the 25) to keep the ball. Short of it, {state.possession === "team" ? opponentName : teamName}{" "}
+                  takes over at midfield. Picked off: spotted where it&apos;s downed. Changed your mind? Undo.
+                </p>
+              </div>
+            )}
+
             {/* Mode selector — hidden during forced point-after. */}
             {!needsPointAfter && (
               <div className="mb-4 rounded-2xl bg-white p-4 shadow-xl">
