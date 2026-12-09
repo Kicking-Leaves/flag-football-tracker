@@ -278,7 +278,7 @@ export type FumbleResult = "dead" | "lost";
  * (possession, down, lineOfScrimmage and firstDownTarget = the new spot). Kept in the log so a game can
  * be rebuilt from it after edits.
  */
-export type MarkerType = "half_end" | "overtime_start" | "score_adjustment" | "spot_adjustment";
+export type MarkerType = "half_end" | "overtime_start" | "score_adjustment" | "spot_adjustment" | "onside";
 
 export interface Play {
   id: number;
@@ -299,6 +299,8 @@ export interface Play {
    * zone, so it's recalculated when the game is replayed after an edit.
    */
   yardsAuto?: boolean;
+  /** The snap was an onside play (one 4th down from the 5 to reach midfield). */
+  onside?: boolean;
   touchdown?: boolean;
   turnover?: boolean;
   interception?: boolean;
@@ -401,6 +403,8 @@ export interface GameState {
   overtimeFirstOffense: Possession | null;
 
   awaitingOvertimeSetup?: boolean;
+  /** An onside play is next: one untimed 4th down from the 5 that must reach midfield. */
+  onside?: boolean;
   awaitingOvertimeConversion?: boolean;
   awaitingInterceptionInfo?: boolean;
   interceptionTeam?: Possession;

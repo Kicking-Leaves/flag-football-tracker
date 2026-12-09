@@ -29,6 +29,9 @@ import type {
 // offense's 17 and 33); the third "line" is the goal line itself.
 export const FIELD_MIN = 0;
 export const FIELD_MAX = 50;
+/** WIAA onside play: from the attempting team's 5, it must reach midfield. */
+export const ONSIDE_SPOT = 5;
+export const MIDFIELD = 25;
 export const FIRST_DOWN_LINES = [17, 33, 50] as const;
 
 /** Spot (yards from the goal line) each try is run from: 1pt 5, 2pt 10, 3pt 17. */
@@ -296,6 +299,9 @@ export function flagPullCredits(p: Pick<Play, "defender" | "defender2">): [strin
 export function addPlay(state: GameState, input: PlayData): GameState {
   const g = clone(state);
   const playData = normalizePlayData(input);
+  // An onside play is a single down: whatever happens, it's over after this snap.
+  const wasOnside = Boolean(g.onside);
+  delete g.onside;
   // A touchdown logged without yards covers the distance to the end zone.
   const yardsAuto = Boolean(playData.touchdown && !playData.sack && playData.yards === 0);
   if (yardsAuto) playData.yards = Math.max(0, FIELD_MAX - g.lineOfScrimmage);
@@ -317,6 +323,7 @@ export function addPlay(state: GameState, input: PlayData): GameState {
     ...recordMeta(g, input.snapAt),
     ...(yardsAuto ? { yardsAuto: true } : {}),
   };
+  if (wasOnside) play.onside = true;
   g.plays.push(play);
 
   // --- Stat tracking ---
@@ -440,6 +447,12 @@ export function addPlay(state: GameState, input: PlayData): GameState {
     return g;
   }
 
+  if (wasOnside && (playData.isPunt || playData.playType === "punt")) {
+    // No punting on an onside play: it counts as a failed attempt.
+    turnOverAtMidfield(g);
+    return g;
+  }
+
   if (playData.isPunt || playData.playType === "punt") {
     if (g.possession !== "team") {
       g.stats.defense.forcedPunts = (g.stats.defense.forcedPunts || 0) + 1;
@@ -455,6 +468,12 @@ export function addPlay(state: GameState, input: PlayData): GameState {
   // --- Normal field progression ---
   const newLOS = Math.max(FIELD_MIN, Math.min(FIELD_MAX, g.lineOfScrimmage + playData.yards));
   g.lineOfScrimmage = newLOS;
+
+  if (wasOnside && !(newLOS >= MIDFIELD || playData.firstDown)) {
+    // Onside play short of midfield: the defense takes over at midfield.
+    turnOverAtMidfield(g);
+    return g;
+  }
 
   const currentTarget = g.firstDownTarget || getFirstDownTargetLine(newLOS, null);
   const crossedTarget = newLOS >= currentTarget;
@@ -550,7 +569,14 @@ export function recordPenalty(state: GameState, data: PenaltyData): GameState {
   g.firstDownTarget = preservedTarget;
   g.yardsToGo = calculateYardsToFirstDown(newLOS, preservedTarget);
 
-  if (data.automaticFirstDown || newLOS >= preservedTarget) {
+  if (g.onside) {
+    // Onside play: the yardage moves the ball but the down stays a one-play
+    // 4th down to midfield (no automatic first down). Loss of down ends it.
+    g.down = 4;
+    g.firstDownTarget = MIDFIELD;
+    g.yardsToGo = Math.max(0, MIDFIELD - newLOS);
+    if (data.lossOfDown) turnOverAtMidfield(g);
+  } else if (data.automaticFirstDown || newLOS >= preservedTarget) {
     // Automatic first down, or the yardage reached the line to gain.
     g.down = 1;
     g.firstDownTarget = getFirstDownTargetLine(newLOS, null);
@@ -612,6 +638,46 @@ export function handleInterceptionDetails(
     g.yardsToGo = calculateYardsToFirstDown(g.lineOfScrimmage, g.firstDownTarget);
   }
   return g;
+}
+
+/**
+ * WIAA onside play: offered right after the try in the 2nd half (the final two
+ * minutes, which the scorer judges) to the team that just scored, if it's
+ * trailing or tied. Not after a safety (no try follows one).
+ */
+export function onsideAvailable(state: GameState): boolean {
+  if (state.half !== 2 || state.isOvertime || state.completed || state.onside) return false;
+  if (state.awaitingOvertimeSetup || state.awaitingInterceptionInfo) return false;
+  const last = state.plays[state.plays.length - 1];
+  if (!last || last.playType !== "point_after" || last.isOvertimeConversion) return false;
+  const scorer = last.possession;
+  if (!scorer) return false;
+  const other = flipPossession(scorer);
+  return state.score[scorer] <= state.score[other];
+}
+
+/** The scoring team keeps the ball for one untimed 4th down from its own 5; midfield to gain. */
+export function startOnside(state: GameState, scorer: Possession): GameState {
+  const g = clone(state);
+  g.possession = scorer;
+  g.down = 4;
+  g.lineOfScrimmage = ONSIDE_SPOT;
+  g.firstDownTarget = MIDFIELD;
+  g.yardsToGo = MIDFIELD - ONSIDE_SPOT;
+  g.onside = true;
+  pushMarker(g, "onside", scorer);
+  return g;
+}
+
+/** A failed onside play: the other team takes over at midfield. */
+function turnOverAtMidfield(g: GameState): void {
+  const wasTeam = g.possession === "team";
+  g.possession = flipPossession(g.possession);
+  g.down = 1;
+  g.lineOfScrimmage = MIDFIELD;
+  g.firstDownTarget = getFirstDownTargetLine(MIDFIELD, null);
+  g.yardsToGo = calculateYardsToFirstDown(MIDFIELD, g.firstDownTarget);
+  if (!wasTeam) g.stats.defense.turnoversOnDowns = (g.stats.defense.turnoversOnDowns || 0) + 1;
 }
 
 /** End the first half. nextPossession receives the ball in the 2nd half. */
@@ -795,7 +861,7 @@ export function triggerOvertimeSetup(state: GameState): GameState {
 
 // ---------- Log markers ----------
 
-const MARKER_TYPES = new Set<Play["playType"]>(["half_end", "overtime_start", "score_adjustment", "spot_adjustment"]);
+const MARKER_TYPES = new Set<Play["playType"]>(["half_end", "overtime_start", "score_adjustment", "spot_adjustment", "onside"]);
 
 /** End of half, start of overtime, a score change or a spot change: not a snap or a try. */
 export function isMarker(p: Pick<Play, "playType">): boolean {
@@ -974,6 +1040,9 @@ function applyEntry(g: GameState, e: Play, next: Play | undefined, original: Gam
       break;
     case "score_adjustment":
       s = adjustScore(s, e.possession ?? "team", e.points ?? 0);
+      break;
+    case "onside":
+      s = startOnside(s, e.possession ?? flipPossession(s.possession));
       break;
     case "spot_adjustment":
       s = setSpot(s, {
