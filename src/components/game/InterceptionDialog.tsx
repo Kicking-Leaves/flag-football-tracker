@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import YardStepper from "./YardStepper";
 
 interface InterceptionDialogProps {
   onSubmit: (data: { isTD: boolean; fieldPos: number }) => void;
@@ -44,31 +45,8 @@ export default function InterceptionDialog({
             <label className="mb-3 block text-sm font-bold">
               Starting field position
             </label>
-            <div className="mb-3 flex gap-3">
-              <button
-                type="button"
-                onClick={() => setFieldPos(Math.max(0, fieldPos - 5))}
-                className="rounded-lg bg-gray-300 px-4 py-2 font-bold"
-              >
-                -5
-              </button>
-              <input
-                type="number"
-                value={fieldPos}
-                onChange={(e) =>
-                  setFieldPos(
-                    Math.max(0, Math.min(50, parseInt(e.target.value) || 0)),
-                  )
-                }
-                className="flex-1 rounded-xl border-2 px-4 py-3 text-center text-2xl font-bold"
-              />
-              <button
-                type="button"
-                onClick={() => setFieldPos(Math.min(50, fieldPos + 5))}
-                className="rounded-lg bg-gray-300 px-4 py-2 font-bold"
-              >
-                +5
-              </button>
+            <div className="mb-3">
+              <YardStepper value={fieldPos} onChange={setFieldPos} label="Starting field position" buttonClass="bg-gray-300" />
             </div>
             <div className="grid grid-cols-4 gap-2">
               {[5, 10, 20, 25, 30, 35, 40, 45].map((p) => (
