@@ -29,7 +29,7 @@ export default function OverlayLinkCard({
 }) {
   const [token, setToken] = useState(teamToken);
   const [which, setWhich] = useState<"team" | "game">("team");
-  const [position, setPosition] = useState<ScorebugPosition>("bottom-left");
+  const [position, setPosition] = useState<ScorebugPosition>("top-center");
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Only rendered after hydration in practice, but don't read window on the server.
@@ -37,7 +37,7 @@ export default function OverlayLinkCard({
 
   const chosen = which === "game" && gameToken ? gameToken : token;
   const url = origin
-    ? `${origin}/overlay/${chosen}?delay=6${position === "bottom-left" ? "" : `&pos=${position}`}`
+    ? `${origin}/overlay/${chosen}?delay=6&pos=${position}`
     : "";
 
   async function copy() {
