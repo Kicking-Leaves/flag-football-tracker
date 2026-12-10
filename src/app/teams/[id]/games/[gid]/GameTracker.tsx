@@ -20,6 +20,7 @@ import SpotEditor from "@/components/game/SpotEditor";
 import LogSnap from "@/components/game/LogSnap";
 import { awaitingPointAfter, lastScoringCheckEntry, localIsoTimestamp, MIDFIELD, onsideAvailable, type OnsideOutcome } from "@/lib/game-engine";
 import YardStepper from "@/components/game/YardStepper";
+import AddPlayerToGame from "@/components/game/AddPlayerToGame";
 import type { GameState, Possession } from "@/lib/types";
 
 interface GameTrackerProps {
@@ -37,6 +38,10 @@ interface GameTrackerProps {
   initialState: GameState;
   /** Admins and coaches can delete games; stat keepers can't. */
   canDelete: boolean;
+  seasonId: string | null;
+  schoolId: string | null;
+  /** Admins and coaches can add call-ups and new players to the season roster. */
+  canEditRoster: boolean;
 }
 
 type Mode = "normal" | "pointAfter" | "penalty";
@@ -52,6 +57,9 @@ export default function GameTracker({
   canResetOverlay,
   initialState,
   canDelete,
+  seasonId,
+  schoolId,
+  canEditRoster,
 }: GameTrackerProps) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
@@ -83,6 +91,7 @@ export default function GameTracker({
   const [showStatsPanel, setShowStatsPanel] = useState(false);
   const [showPlays, setShowPlays] = useState(false);
   const [showSpot, setShowSpot] = useState(false);
+  const [showAddPlayer, setShowAddPlayer] = useState(false);
   // Log Snap: saved with the next play, try or penalty, then cleared.
   const [snapAt, setSnapAt] = useState<string | null>(null);
   function takeSnap(): { snapAt?: string } {
@@ -243,6 +252,13 @@ export default function GameTracker({
             </button>
             <button
               type="button"
+              onClick={() => setShowAddPlayer(true)}
+              className="mt-3 block w-full rounded-xl bg-gray-100 py-3 font-bold text-gray-700"
+            >
+              + Add player
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 if (confirm("Reopen this game to correct plays? End the game again when you're done.")) {
                   game.reopenGame();
@@ -362,6 +378,16 @@ export default function GameTracker({
               </div>
             )}
 
+            <div className="mb-2 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowAddPlayer(true)}
+                className="rounded-full bg-white px-4 py-2 text-sm font-bold text-blue-700 shadow"
+              >
+                + Add player
+              </button>
+            </div>
+
             {activeMode === "normal" && (
               <PlayEntry
                 state={state}
@@ -476,6 +502,18 @@ export default function GameTracker({
             </div>
           </div>
         </div>
+      )}
+
+      {showAddPlayer && (
+        <AddPlayerToGame
+          teamId={teamId}
+          seasonId={seasonId}
+          schoolId={schoolId}
+          gameRoster={roster}
+          canEditRoster={canEditRoster}
+          onAdd={game.addRosterPlayer}
+          onClose={() => setShowAddPlayer(false)}
+        />
       )}
 
       {/* Undo confirm */}

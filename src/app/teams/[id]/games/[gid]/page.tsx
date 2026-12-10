@@ -62,6 +62,9 @@ export default async function GamePage({
       canResetOverlay={can(role, "manageTeam")}
       initialState={game.game_data}
       canDelete={can(role, "deleteGame")}
+      seasonId={game.season_id ?? null}
+      schoolId={team.school_id ?? null}
+      canEditRoster={can(role, "manageRoster")}
     />
   );
 }

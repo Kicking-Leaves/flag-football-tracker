@@ -1100,6 +1100,25 @@ function applyEntry(g: GameState, e: Play, next: Play | undefined, original: Gam
 }
 
 /**
+ * Add a player to this game's roster mid-game (a late arrival or a player
+ * called up from another team) so plays can credit them. Players already on
+ * the game roster are left as they are.
+ */
+export function addRosterPlayer(state: GameState, player: RosterEntry): GameState {
+  const roster = state.roster ?? [];
+  if (roster.some((p) => p.id === player.id)) return state;
+  const entry = { id: player.id, name: player.name, number: player.number };
+  return {
+    ...state,
+    roster: [...roster, entry],
+    playerStats: {
+      ...state.playerStats,
+      [player.id]: state.playerStats[player.id] ?? makeEmptyPlayerStats(player.name, player.number),
+    },
+  };
+}
+
+/**
  * Rebuilds a game's score, field state and stats by replaying its log. Used
  * for undo and for play-by-play edits, so every stat stays consistent with
  * the plays. With keepStatus, a finished game stays finished (its result is

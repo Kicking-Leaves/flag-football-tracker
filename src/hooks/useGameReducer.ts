@@ -14,6 +14,7 @@ import type {
   PlayData,
   PointAfterData,
   Possession,
+  RosterEntry,
 } from "@/lib/types";
 
 export type GameAction =
@@ -38,6 +39,7 @@ export type GameAction =
   | { type: "SET_SPOT"; payload: engine.SpotData }
   | { type: "UNDO_LAST_PLAY" }
   | { type: "REPLACE_ENTRIES"; payload: Play[] }
+  | { type: "ADD_ROSTER_PLAYER"; payload: RosterEntry }
   | { type: "LOAD_GAME"; payload: GameState };
 
 function reducer(state: GameState, action: GameAction): GameState {
@@ -80,6 +82,8 @@ function reducer(state: GameState, action: GameAction): GameState {
       return engine.undoLastPlay(state);
     case "REPLACE_ENTRIES":
       return engine.rebuildGame(state, action.payload);
+    case "ADD_ROSTER_PLAYER":
+      return engine.addRosterPlayer(state, action.payload);
     case "LOAD_GAME":
       return action.payload;
     default:
@@ -186,6 +190,11 @@ export function useGameReducer(
     (entries: Play[]) => dispatch({ type: "REPLACE_ENTRIES", payload: entries }),
     [],
   );
+  /** Add a late arrival or call-up to this game's roster. */
+  const addRosterPlayer = useCallback(
+    (player: RosterEntry) => dispatch({ type: "ADD_ROSTER_PLAYER", payload: player }),
+    [],
+  );
   const loadGame = useCallback(
     (s: GameState) => dispatch({ type: "LOAD_GAME", payload: s }),
     [],
@@ -198,6 +207,7 @@ export function useGameReducer(
     recordPointAfter,
     recordPenalty,
     handleInterception,
+    addRosterPlayer,
     endHalf,
     startOvertime,
     handleOTConversion,

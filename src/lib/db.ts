@@ -540,6 +540,46 @@ export async function getRosterEntriesForAthletes(
   }));
 }
 
+/**
+ * Players on the school's other teams in their active seasons (e.g. Varsity
+ * and C-Team for a JV game), for calling a player up mid-game.
+ */
+export async function getSchoolInSeasonPlayers(
+  supabase: SupabaseClient,
+  schoolId: string,
+  excludeTeamId: string,
+): Promise<RosterEntryWithTeam[]> {
+  const { data: teams, error: teamsError } = await supabase
+    .from("rr_teams")
+    .select("id, name")
+    .eq("school_id", schoolId)
+    .neq("id", excludeTeamId);
+  if (teamsError) throw teamsError;
+  if (!teams?.length) return [];
+  const { data: seasons, error: seasonsError } = await supabase
+    .from("rr_seasons")
+    .select(SEASON_SELECT)
+    .in("team_id", teams.map((t) => t.id))
+    .eq("is_active", true);
+  if (seasonsError) throw seasonsError;
+  if (!seasons?.length) return [];
+  const { data, error } = await supabase
+    .from("rr_players")
+    .select(PLAYER_SELECT)
+    .in("season_id", seasons.map((s) => s.id))
+    .eq("active", true);
+  if (error) throw error;
+  const teamName = new Map(teams.map((t: { id: string; name: string }) => [t.id, t.name]));
+  const seasonName = new Map(
+    (seasons as SeasonRow[]).map((s) => [s.id, seasonDisplayName(s.year, s.term)]),
+  );
+  return ((data ?? []) as Player[]).map((p) => ({
+    ...p,
+    team_name: teamName.get(p.team_id) ?? "",
+    season_name: p.season_id ? (seasonName.get(p.season_id) ?? null) : null,
+  }));
+}
+
 // ---------- Seasons ----------
 
 /**
