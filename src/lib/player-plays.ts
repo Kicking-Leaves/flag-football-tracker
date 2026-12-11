@@ -3,7 +3,7 @@
 
 import type { GameState, Play } from "@/lib/types";
 import { isMarker } from "@/lib/game-engine";
-import { describePlayType, describeResult } from "@/lib/csv";
+import { describePlayType, describeResult, isNoPlay } from "@/lib/csv";
 import { playLabel } from "@/lib/film/sync";
 
 export interface PlayerPlay {
@@ -24,6 +24,7 @@ function yardsText(e: Play): string {
   if (e.playType !== "pass" && e.playType !== "run") return "";
   if (e.sack && e.sackType === "coverage") return "";
   if (e.playType === "pass" && !e.sack && !e.complete) return "";
+  if (isNoPlay(e)) return "";
   return `${e.yards >= 0 ? "+" : ""}${e.yards} yds`;
 }
 

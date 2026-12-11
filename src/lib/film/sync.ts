@@ -224,6 +224,8 @@ export interface FilmPlayItem {
   tryPoints: number;
   turnover: boolean;
   penalty: boolean;
+  /** A foul on the play that was accepted or offsetting. */
+  flag: boolean;
 }
 
 export interface FilmClipItem {
@@ -281,7 +283,8 @@ export function buildPlayItems(
       tryPoints:
         (entry.isPointAfter || entry.isOvertimeConversion) && entry.success ? (entry.points ?? entry.attempt ?? 0) : 0,
       turnover: Boolean(entry.interception || entry.fumble === "lost" || entry.turnover),
-      penalty: entry.playType === "penalty",
+      penalty: entry.playType === "penalty" || Boolean(entry.playPenalty),
+      flag: Boolean(entry.playPenalty && entry.playPenalty.result !== "declined"),
     });
   }
   return items;

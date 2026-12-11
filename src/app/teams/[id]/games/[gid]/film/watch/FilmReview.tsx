@@ -1149,6 +1149,7 @@ function ScoringBadges({ item }: { item: FilmPlayItem }) {
       {item.safety && <span className={`${badge} bg-amber-400/15 text-amber-400`}>SAFETY</span>}
       {item.tryPoints > 0 && <span className={`${badge} bg-emerald-400/15 text-emerald-400`}>+{item.tryPoints}</span>}
       {item.turnover && <span className={`${badge} bg-red-400/15 text-red-400`}>TO</span>}
+      {item.flag && <span className={`${badge} bg-yellow-300/15 text-yellow-300`}>FLAG</span>}
     </>
   );
 }
