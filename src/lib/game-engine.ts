@@ -8,14 +8,17 @@
 // pass/run/defense stat tracking, penalty handling, interception flow) and
 // from flag-football-tracker-v3.jsx (overtime conversion round tracking).
 
+import { enforcedYards } from "./penalties";
 import type {
   GameState,
+  LoggedOutcome,
   MarkerType,
   Play,
   PlayData,
   PlayerStats,
   PointAfterData,
   PenaltyData,
+  PlayPenalty,
   OTConversionData,
   Possession,
   RosterEntry,
@@ -286,42 +289,12 @@ export function flagPullCredits(p: Pick<Play, "defender" | "defender2">): [strin
 }
 
 /**
- * Record a regular play (pass, run, or punt). Mirrors addPlay in app.jsx,
- * including the sticky first-down target behavior on negative yardage.
- *
- * Sacks are an outcome of a pass: a player sack (flag pulled before the
- * throw, ball spotted at the yards given) or a coverage sack (7-second count,
- * ball back to the previous spot). Neither counts as a pass attempt.
- * A fumble is dead at the spot, or "lost" when the defense catches it before
- * it touches the ground and takes over there.
+ * Player and team stats (and the touchdown score) for a play, as logged.
+ * Field position is left to the caller.
  */
-export function addPlay(state: GameState, input: PlayData): GameState {
-  const g = clone(state);
-  const playData = normalizePlayData(input);
-  // A touchdown logged without yards covers the distance to the end zone.
-  const yardsAuto = Boolean(playData.touchdown && !playData.sack && playData.yards === 0);
-  if (yardsAuto) playData.yards = Math.max(0, FIELD_MAX - g.lineOfScrimmage);
+function creditPlay(g: GameState, playData: PlayData): void {
   const coverageSack = isCoverageSack(playData);
   const playerSack = isPlayerSack(playData);
-
-  // Snapshot before mutating so the play row records pre-play state.
-  const stateBeforePlay = {
-    down: g.down,
-    yardsToGo: g.yardsToGo,
-    lineOfScrimmage: g.lineOfScrimmage,
-    firstDownTarget: g.firstDownTarget,
-  };
-
-  const play: Play = {
-    id: Date.now(),
-    ...playData,
-    ...stateBeforePlay,
-    ...recordMeta(g, input.snapAt),
-    ...(yardsAuto ? { yardsAuto: true } : {}),
-  };
-  g.plays.push(play);
-
-  // --- Stat tracking ---
   if (playData.possession === "team") {
     if (playData.playType === "pass" && (coverageSack || playerSack)) {
       g.stats.offense.totalPlays++;
@@ -388,6 +361,51 @@ export function addPlay(state: GameState, input: PlayData): GameState {
       g.playerStats[playData.defender].defense.passDeflections++;
     }
   }
+}
+
+/**
+ * Record a regular play (pass, run, or punt). Mirrors addPlay in app.jsx,
+ * including the sticky first-down target behavior on negative yardage.
+ *
+ * Sacks are an outcome of a pass: a player sack (flag pulled before the
+ * throw, ball spotted at the yards given) or a coverage sack (7-second count,
+ * ball back to the previous spot). Neither counts as a pass attempt.
+ * A fumble is dead at the spot, or "lost" when the defense catches it before
+ * it touches the ground and takes over there.
+ */
+export function addPlay(state: GameState, input: PlayData): GameState {
+  const g = clone(state);
+  const playData = normalizePlayData(input);
+  // A touchdown logged without yards covers the distance to the end zone.
+  const yardsAuto = Boolean(playData.touchdown && !playData.sack && playData.yards === 0);
+  if (yardsAuto) playData.yards = Math.max(0, FIELD_MAX - g.lineOfScrimmage);
+  if (playData.playPenalty) {
+    if (playData.playType === "punt") delete playData.playPenalty;
+    else {
+      const { logged: _logged, ...pen } = playData.playPenalty;
+      void _logged;
+      playData.playPenalty = pen;
+      if (pen.result !== "declined") return addPenalizedPlay(g, playData, pen, yardsAuto, input.snapAt);
+    }
+  }
+  // Snapshot before mutating so the play row records pre-play state.
+  const stateBeforePlay = {
+    down: g.down,
+    yardsToGo: g.yardsToGo,
+    lineOfScrimmage: g.lineOfScrimmage,
+    firstDownTarget: g.firstDownTarget,
+  };
+
+  const play: Play = {
+    id: Date.now(),
+    ...playData,
+    ...stateBeforePlay,
+    ...recordMeta(g, input.snapAt),
+    ...(yardsAuto ? { yardsAuto: true } : {}),
+  };
+  g.plays.push(play);
+
+  creditPlay(g, playData);
 
   // --- Special outcomes ---
   if (playData.safety) {
@@ -496,6 +514,122 @@ export function addPlay(state: GameState, input: PlayData): GameState {
   return g;
 }
 
+// ---------- Fouls during a play ----------
+
+/**
+ * The ball, down and line to gain after an accepted penalty is walked off
+ * to `newLOS` (WIAA 5-2-2): the down is replayed unless the penalty gives a
+ * first down or a loss of down, or the ball reached the line to gain. A loss
+ * of down after 4th down turns the ball over there.
+ */
+function settleAfterPenalty(
+  g: GameState,
+  newLOS: number,
+  { automaticFirstDown, lossOfDown }: { automaticFirstDown?: boolean; lossOfDown?: boolean },
+): void {
+  g.lineOfScrimmage = newLOS;
+  const target = g.firstDownTarget || getFirstDownTargetLine(newLOS, null);
+  if (automaticFirstDown || newLOS >= target) {
+    g.down = 1;
+    g.firstDownTarget = getFirstDownTargetLine(newLOS, null);
+    g.yardsToGo = calculateYardsToFirstDown(newLOS, g.firstDownTarget);
+    return;
+  }
+  if (lossOfDown) g.down++;
+  if (g.down > 4) {
+    if (g.possession !== "team") g.stats.defense.turnoversOnDowns = (g.stats.defense.turnoversOnDowns || 0) + 1;
+    g.possession = flipPossession(g.possession);
+    g.down = 1;
+    g.lineOfScrimmage = Math.max(FIELD_MIN, Math.min(FIELD_MAX, FIELD_MAX - newLOS));
+    g.firstDownTarget = getFirstDownTargetLine(g.lineOfScrimmage, null);
+    g.yardsToGo = calculateYardsToFirstDown(g.lineOfScrimmage, g.firstDownTarget);
+    return;
+  }
+  g.firstDownTarget = target;
+  g.yardsToGo = calculateYardsToFirstDown(newLOS, target);
+}
+
+/** Where the ball ends up after walking off a penalty from `from`, with half the distance to the goal. */
+export function walkOffPenalty(from: number, onOffense: boolean, yards: number): number {
+  const { yards: y } = enforcedYards(Math.max(0, yards), onOffense ? "offense" : "defense", from);
+  return Math.max(FIELD_MIN, Math.min(FIELD_MAX, from + (onOffense ? -y : y)));
+}
+
+/** True when the play ends with the offense holding the ball in the field of play. */
+function endsInPlay(d: PlayData): boolean {
+  return !d.touchdown && !d.interception && d.fumble !== "lost" && !d.safety;
+}
+
+/**
+ * A play with an accepted or offsetting foul. Offsetting fouls and fouls
+ * walked off from the previous spot wipe the play out: no stats, and the
+ * down is replayed after the penalty. A spot foul counts the play up to the
+ * foul (a score or turnover after it doesn't count). A foul walked off from
+ * the end of the run counts the whole play first.
+ */
+function addPenalizedPlay(
+  g: GameState,
+  playData: PlayData,
+  pen: PlayPenalty,
+  yardsAuto: boolean,
+  snapAt: string | undefined,
+): GameState {
+  const before = {
+    down: g.down,
+    yardsToGo: g.yardsToGo,
+    lineOfScrimmage: g.lineOfScrimmage,
+    firstDownTarget: g.firstDownTarget,
+  };
+  const logged: LoggedOutcome = {
+    yards: playData.yards,
+    ...(yardsAuto ? { yardsAuto: true } : {}),
+    ...(playData.touchdown ? { touchdown: true } : {}),
+    ...(playData.interception ? { interception: true } : {}),
+    ...(playData.fumble ? { fumble: playData.fumble } : {}),
+    ...(playData.fumbleReturnTD ? { fumbleReturnTD: true } : {}),
+    ...(playData.returnSpot != null ? { returnSpot: playData.returnSpot } : {}),
+    ...(playData.safety ? { safety: true } : {}),
+    ...(playData.firstDown ? { firstDown: true } : {}),
+  };
+  // What counted: nothing after the foul.
+  const counted: PlayData = { ...playData, touchdown: false, interception: false, safety: false, firstDown: false };
+  delete counted.fumble;
+  delete counted.fumbleReturnTD;
+  delete counted.returnSpot;
+
+  const enforcement = pen.result === "offsetting" ? "previous_spot" : pen.enforcement;
+  if (enforcement === "end_of_run" && !endsInPlay(playData)) {
+    // Nothing to add on to: the play stands, and the foul is noted with it.
+    const declined = addPlay(g, { ...playData, playPenalty: { ...pen, result: "declined" } });
+    const row = declined.plays[declined.plays.length - 1];
+    row.playPenalty = pen;
+    return declined;
+  }
+
+  let from: number;
+  if (enforcement === "previous_spot") {
+    counted.yards = 0;
+    from = before.lineOfScrimmage;
+  } else {
+    const end = Math.max(FIELD_MIN, Math.min(FIELD_MAX - 1, before.lineOfScrimmage + playData.yards));
+    from = enforcement === "spot" ? Math.max(FIELD_MIN, Math.min(FIELD_MAX - 1, pen.spot ?? end)) : end;
+    counted.yards = from - before.lineOfScrimmage;
+    creditPlay(g, counted);
+  }
+
+  g.plays.push({
+    id: Date.now(),
+    ...counted,
+    ...before,
+    ...recordMeta(g, snapAt),
+    playPenalty: { ...pen, logged },
+  });
+
+  if (pen.result === "offsetting") return g;
+  settleAfterPenalty(g, walkOffPenalty(from, pen.onOffense, pen.yards), pen);
+  return g;
+}
+
 /**
  * Point after touchdown. WIAA: the 1pt is automatic; the 2pt (from the 10)
  * and 3pt (from the 17) tries can fail.
@@ -546,27 +680,7 @@ export function recordPenalty(state: GameState, data: PenaltyData): GameState {
   const offense = g.possession;
   const penaltyAmount = data.onOffense ? -data.yards : data.yards;
   const newLOS = Math.max(FIELD_MIN, Math.min(FIELD_MAX, g.lineOfScrimmage + penaltyAmount));
-  g.lineOfScrimmage = newLOS;
-
-  const preservedTarget = g.firstDownTarget || getFirstDownTargetLine(newLOS, null);
-  g.firstDownTarget = preservedTarget;
-  g.yardsToGo = calculateYardsToFirstDown(newLOS, preservedTarget);
-
-  if (data.automaticFirstDown || newLOS >= preservedTarget) {
-    // Automatic first down, or the yardage reached the line to gain.
-    g.down = 1;
-    g.firstDownTarget = getFirstDownTargetLine(newLOS, null);
-    g.yardsToGo = calculateYardsToFirstDown(newLOS, g.firstDownTarget);
-  } else if (data.lossOfDown) {
-    g.down++;
-    if (g.down > 4) {
-      g.possession = flipPossession(g.possession);
-      g.down = 1;
-      g.firstDownTarget = getFirstDownTargetLine(newLOS, null);
-      g.yardsToGo = calculateYardsToFirstDown(newLOS, g.firstDownTarget);
-    }
-  }
-  // Else replay the down (no change to down number).
+  settleAfterPenalty(g, newLOS, data);
 
   g.plays.push({
     ...recordMeta(g, data.snapAt),
@@ -579,6 +693,7 @@ export function recordPenalty(state: GameState, data: PenaltyData): GameState {
     ...(data.automaticFirstDown ? { automaticFirstDown: true } : {}),
     ...(data.penaltyCode ? { penaltyCode: data.penaltyCode } : {}),
     ...(data.penaltyName ? { penaltyName: data.penaltyName } : {}),
+    ...(data.timing ? { penaltyTiming: data.timing } : {}),
     down: g.down,
     yardsToGo: g.yardsToGo,
     lineOfScrimmage: g.lineOfScrimmage,
@@ -940,7 +1055,24 @@ export function lastTryResult(state: Pick<GameState, "plays">): TryResult | null
 
 // ---------- Rebuilding from the log ----------
 
-function playDataFrom(e: Play, possession: Possession): PlayData {
+/**
+ * The entry as the scorer logged it, before a penalty on it changed its
+ * yards and result. Its playPenalty stays, without the saved outcome.
+ */
+export function withLoggedOutcome(entry: Play): Play {
+  const pen = entry.playPenalty;
+  if (!pen?.logged) return entry;
+  const { logged, ...rest } = pen;
+  const e: Play = { ...entry, playPenalty: rest };
+  for (const k of ["yardsAuto", "touchdown", "interception", "interceptionReturnTD", "fumble", "fumbleReturnTD", "returnSpot", "safety", "firstDown", "firstDownAuto"] as const) {
+    delete e[k];
+  }
+  return { ...e, ...logged };
+}
+
+function playDataFrom(entry: Play, possession: Possession): PlayData {
+  // A penalized play is replayed from what the scorer logged.
+  const e = withLoggedOutcome(entry);
   return {
     possession,
     playType: e.playType as PlayData["playType"],
@@ -964,6 +1096,7 @@ function playDataFrom(e: Play, possession: Possession): PlayData {
     defender2: e.defender2 ?? null,
     ...(e.fumble === "lost" && e.returnSpot != null ? { returnSpot: e.returnSpot } : {}),
     ...(e.fumble === "lost" && e.fumbleReturnTD ? { fumbleReturnTD: true } : {}),
+    ...(e.playPenalty ? { playPenalty: e.playPenalty } : {}),
   };
 }
 
@@ -1078,15 +1211,24 @@ function applyEntry(g: GameState, e: Play, next: Play | undefined, original: Gam
         automaticFirstDown: e.automaticFirstDown,
         penaltyCode: e.penaltyCode,
         penaltyName: e.penaltyName,
+        timing: e.penaltyTiming,
       });
       break;
-    default:
+    default: {
       s = addPlay(s, playDataFrom(e, s.possession));
+      // An interception's return is logged after the play; keep it with a
+      // penalty that wiped the interception out.
+      const row = s.plays[s.plays.length - 1];
+      const asLogged = withLoggedOutcome(e);
+      if (row?.playPenalty?.logged && asLogged.interception) {
+        if (asLogged.interceptionReturnTD) row.playPenalty.logged.interceptionReturnTD = true;
+        if (asLogged.returnSpot != null) row.playPenalty.logged.returnSpot = asLogged.returnSpot;
+      }
       if (s.awaitingInterceptionInfo) {
-        if (e.interceptionReturnTD) {
+        if (asLogged.interceptionReturnTD) {
           s = handleInterceptionDetails(s, true, 0);
-        } else if (e.returnSpot != null) {
-          s = handleInterceptionDetails(s, false, e.returnSpot);
+        } else if (asLogged.returnSpot != null) {
+          s = handleInterceptionDetails(s, false, asLogged.returnSpot);
         } else if (next) {
           // Older games didn't store the return spot; the next snap starts there.
           s = handleInterceptionDetails(s, false, next.lineOfScrimmage ?? 5);
@@ -1094,6 +1236,7 @@ function applyEntry(g: GameState, e: Play, next: Play | undefined, original: Gam
           s = handleInterceptionDetails(s, false, original.lineOfScrimmage);
         }
       }
+    }
   }
   keepIdentity(s, e);
   return s;

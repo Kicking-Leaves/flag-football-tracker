@@ -278,6 +278,51 @@ export type FumbleResult = "dead" | "lost";
  * (possession, down, lineOfScrimmage and firstDownTarget = the new spot). Kept in the log so a game can
  * be rebuilt from it after edits.
  */
+/** When a separate penalty entry's foul happened: a dead-ball foul before the snap, or after the play ended. */
+export type PenaltyTiming = "before_snap" | "after_play";
+
+/** What the offended team did with a foul during a play. Offsetting: fouls on both teams. */
+export type PenaltyResult = "accepted" | "declined" | "offsetting";
+
+/**
+ * Where an accepted foul during a play is walked off from (WIAA rule 10-4):
+ * the previous spot wipes out the play; the spot of the foul counts the play
+ * up to that spot; the end of the run counts the whole play.
+ */
+export type PenaltyEnforcement = "previous_spot" | "spot" | "end_of_run";
+
+/** The play's own result before a penalty changed it, so an edit can restore it. */
+export type LoggedOutcome = Pick<
+  Play,
+  | "yards"
+  | "yardsAuto"
+  | "touchdown"
+  | "interception"
+  | "interceptionReturnTD"
+  | "fumble"
+  | "fumbleReturnTD"
+  | "returnSpot"
+  | "safety"
+  | "firstDown"
+>;
+
+/** A foul during a snap, logged on that play rather than as its own entry. */
+export interface PlayPenalty {
+  result: PenaltyResult;
+  enforcement: PenaltyEnforcement;
+  onOffense: boolean;
+  /** Penalty yards; half the distance to the goal is applied when it's walked off. */
+  yards: number;
+  lossOfDown?: boolean;
+  automaticFirstDown?: boolean;
+  penaltyCode?: string;
+  penaltyName?: string;
+  /** Spot fouls: where the foul was, in yards from the offense's goal line. */
+  spot?: number;
+  /** Set by the engine when the penalty changed the play's result. */
+  logged?: LoggedOutcome;
+}
+
 export type MarkerType = "half_end" | "overtime_start" | "score_adjustment" | "spot_adjustment" | "onside";
 
 export interface Play {
@@ -332,6 +377,14 @@ export interface Play {
    * Each gets half credit for the flag pull, tackle for loss and sack.
    */
   defender2?: string | null;
+  /**
+   * A foul during this play. When it's accepted or offsetting, the play's
+   * yards and result here are what counted; playPenalty.logged has what the
+   * scorer logged.
+   */
+  playPenalty?: PlayPenalty;
+  /** Penalty entries: before the snap or after the play (absent on older entries). */
+  penaltyTiming?: PenaltyTiming;
 
   /**
    * When the scorer recorded this entry, as local wall-clock time with its UTC
@@ -459,6 +512,8 @@ export interface PlayData {
   returnSpot?: number;
   /** Lost fumble returned for a touchdown (no takeover spot). */
   fumbleReturnTD?: boolean;
+  /** A foul during the play (see Play.playPenalty). */
+  playPenalty?: PlayPenalty;
 }
 
 /**
@@ -484,6 +539,7 @@ export interface PenaltyData {
   automaticFirstDown?: boolean;
   penaltyCode?: string;
   penaltyName?: string;
+  timing?: PenaltyTiming;
   snapAt?: string;
 }
 

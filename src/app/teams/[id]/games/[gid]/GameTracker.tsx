@@ -17,6 +17,7 @@ import OvertimeConversionEntry from "@/components/game/OvertimeConversionEntry";
 import InGameStatsPanel from "@/components/game/InGameStatsPanel";
 import PlayByPlay from "@/components/game/PlayByPlay";
 import { keepFilmTimes } from "@/lib/film/sync";
+import { canHavePlayPenalty, shortPlayLabel } from "@/lib/csv";
 import SpotEditor from "@/components/game/SpotEditor";
 import LogSnap from "@/components/game/LogSnap";
 import { awaitingPointAfter, lastScoringCheckEntry, localIsoTimestamp, MIDFIELD, onsideAvailable, type OnsideOutcome } from "@/lib/game-engine";
@@ -101,8 +102,16 @@ export default function GameTracker({
     return s ? { snapAt: s } : {};
   }
 
-  // Active mode resolves to pointAfter if a TD just happened.
-  const activeMode: Mode = needsPointAfter ? "pointAfter" : mode;
+  // Active mode resolves to pointAfter if a TD just happened (unless a flag
+  // on the scoring play is being logged).
+  const activeMode: Mode = needsPointAfter && mode !== "penalty" ? "pointAfter" : mode;
+  // The last snap, which a foul can be logged on.
+  const lastIndex = state.plays.length - 1;
+  const lastEntry = state.plays[lastIndex];
+  const penaltyPlay =
+    canHavePlayPenalty(lastEntry) && !lastEntry.playPenalty
+      ? { entry: lastEntry, label: shortPlayLabel(state.plays, lastIndex) }
+      : null;
   // After a pick-six or fumble return TD the scoring (defending) team tries the point after.
   const possessionAtTD: "team" | "opponent" = lastPlay?.interceptionReturnTD || lastPlay?.fumbleReturnTD
     ? state.possession
@@ -145,7 +154,6 @@ export default function GameTracker({
   }
 
   // Who could try a WIAA onside play now (the team that just scored, if behind or tied).
-  const lastEntry = state.plays[state.plays.length - 1];
   const onsideScorer = onsideAvailable(state) ? (lastEntry?.possession ?? null) : null;
 
   // The down and spot only mean something while a regulation down is live.
@@ -399,6 +407,17 @@ export default function GameTracker({
                 }}
               />
             )}
+            {needsPointAfter && penaltyPlay && (
+              <div className="mb-3 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setMode(activeMode === "penalty" ? "normal" : "penalty")}
+                  className="rounded-full bg-white px-4 py-2 text-sm font-bold text-red-700 shadow"
+                >
+                  {activeMode === "penalty" ? "← Back to the try" : "Flag on the scoring play?"}
+                </button>
+              </div>
+            )}
             {activeMode === "pointAfter" && (
               <PointAfterEntry
                 scoringTeam={possessionAtTD}
@@ -413,8 +432,17 @@ export default function GameTracker({
             {activeMode === "penalty" && (
               <PenaltyEntry
                 lineOfScrimmage={state.lineOfScrimmage}
+                play={penaltyPlay}
                 onSubmit={(data) => {
                   game.recordPenalty({ ...data, ...takeSnap() });
+                  setMode("normal");
+                  backToTop();
+                }}
+                onSubmitPlay={(penalty) => {
+                  if (!penaltyPlay) return;
+                  const entries = state.plays.slice();
+                  entries[lastIndex] = { ...penaltyPlay.entry, playPenalty: penalty };
+                  game.replaceEntries(entries);
                   setMode("normal");
                   backToTop();
                 }}

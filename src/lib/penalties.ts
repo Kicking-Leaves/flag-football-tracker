@@ -99,3 +99,42 @@ export function enforcedYards(
     ? { yards: half, halfDistance: true }
     : { yards: standardYards, halfDistance: false };
 }
+
+// ---------- Fouls during a play ----------
+
+/** Fouls always walked off from where they happened (WIAA 10-4-3a, b). */
+const ALWAYS_SPOT = new Set(["off_illegal_pass", "off_grounding", "off_batting"]);
+
+/** Fouls by the ball carrier, which happen during the run. */
+const RUNNER_FOULS = new Set(["off_flag_guarding", "off_helping", "off_grasping", "off_hurdling"]);
+
+export type EnforcementChoice = "previous_spot" | "spot" | "end_of_run";
+
+/**
+ * The usual enforcement for a foul during a play (WIAA rule 10-4), which the
+ * scorer can change:
+ * - the spot of the foul for an illegal forward pass, intentional grounding
+ *   or illegal batting;
+ * - on a run (or a catch and run) that ends past the line, the spot of the
+ *   foul for the offense and the end of the run for the defense;
+ * - otherwise the previous spot, which wipes out the play.
+ */
+export function defaultEnforcement(
+  code: string | null | undefined,
+  onOffense: boolean,
+  play: { playType: string; yards: number; complete?: boolean },
+): EnforcementChoice {
+  if (code && ALWAYS_SPOT.has(code)) return "spot";
+  const ran = play.playType === "run" && play.yards > 0;
+  const caughtAndRan = play.playType === "pass" && Boolean(play.complete) && play.yards > 0;
+  if (ran) return onOffense ? "spot" : "end_of_run";
+  // On a pass, the runner's fouls come after the catch; the rest happen before it.
+  if (caughtAndRan && onOffense && code && RUNNER_FOULS.has(code)) return "spot";
+  return "previous_spot";
+}
+
+export const ENFORCEMENT_LABELS: Record<EnforcementChoice, string> = {
+  previous_spot: "Previous spot (no play)",
+  spot: "Spot of the foul",
+  end_of_run: "End of the run",
+};

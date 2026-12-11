@@ -12,6 +12,7 @@ import type {
   GameState,
   OffenseStats,
   Play,
+  PlayPenalty,
   PlayerStats,
   Possession,
   SackStats,
@@ -258,9 +259,38 @@ export function describeResult(
   if (p.playType === "penalty") {
     const on = p.onOffense ? "on offense" : "on defense";
     const yds = `${Math.abs(p.yards ?? 0)} yds`;
-    if (p.automaticFirstDown) return `${yds} ${on}, automatic 1st down`;
-    return p.lossOfDown ? `${yds} ${on}, loss of down` : `${yds} ${on}`;
+    const when = p.penaltyTiming === "before_snap" ? "Before the snap: " : p.penaltyTiming === "after_play" ? "After the play: " : "";
+    if (p.automaticFirstDown) return `${when}${yds} ${on}, automatic 1st down`;
+    return `${when}${p.lossOfDown ? `${yds} ${on}, loss of down` : `${yds} ${on}`}`;
   }
+  const result = describePlayOutcome(p);
+  const flag = p.playPenalty ? describePlayPenalty(p.playPenalty) : "";
+  return [result, flag].filter(Boolean).join("; ");
+}
+
+/** "Holding on offense, 5 yds from the previous spot: no play". */
+export function describePlayPenalty(pen: PlayPenalty): string {
+  const name = penaltyLabel(pen) ?? "Penalty";
+  const on = pen.onOffense ? "offense" : "defense";
+  if (pen.result === "declined") return `${name} on ${on}, declined`;
+  if (pen.result === "offsetting") return `Offsetting penalties (${name.toLowerCase()} on ${on}): no play`;
+  const effect = pen.automaticFirstDown ? ", automatic 1st down" : pen.lossOfDown ? ", loss of down" : "";
+  const from =
+    pen.enforcement === "previous_spot"
+      ? "from the previous spot: no play"
+      : pen.enforcement === "spot"
+        ? `from the spot of the foul${pen.spot != null ? ` (the ${pen.spot})` : ""}`
+        : "added to the end of the run";
+  return `${name} on ${on}, ${pen.yards} yds${effect} ${from}`;
+}
+
+/** True when an accepted or offsetting foul wiped out the play. */
+export function isNoPlay(p: Pick<Play, "playPenalty">): boolean {
+  const pen = p.playPenalty;
+  return Boolean(pen && (pen.result === "offsetting" || (pen.result === "accepted" && pen.enforcement === "previous_spot")));
+}
+
+function describePlayOutcome(p: Play): string {
   if (isCoverageSack(p)) return "7-second count, down counts";
   const parts: string[] = [];
   if (p.playType === "pass" && !p.sack) parts.push(p.complete ? "Complete" : "Incomplete");
@@ -425,4 +455,17 @@ export function generateSeasonCSV(
   }
 
   return rowsToCsv(rows);
+}
+
+/** "#36 Run · +6 yds" for the entry at plays[index], numbered like Watch Film. */
+export function shortPlayLabel(plays: Play[], index: number): string {
+  const n = plays.slice(0, index + 1).filter((e) => !isMarker(e)).length;
+  const e = plays[index];
+  const yards = e.playPenalty?.logged?.yards ?? e.yards ?? 0;
+  return `#${n} ${describePlayType(e)} · ${yards >= 0 ? "+" : ""}${yards} yds`;
+}
+
+/** A run or pass a foul can be logged on. */
+export function canHavePlayPenalty(e: Play | undefined): e is Play {
+  return Boolean(e && (e.playType === "run" || e.playType === "pass"));
 }

@@ -2,11 +2,11 @@
 
 import { playerLabel } from "@/lib/types";
 import { useMemo, useState } from "react";
-import type { GameState, Play, Possession, TryPoints } from "@/lib/types";
-import { isMarker, onsideOutcomeOf, replayTimeline } from "@/lib/game-engine";
+import type { GameState, Play, PlayPenalty, Possession, TryPoints } from "@/lib/types";
+import { isMarker, onsideOutcomeOf, replayTimeline, withLoggedOutcome } from "@/lib/game-engine";
 import YardStepper from "./YardStepper";
 import { insertedPlayTime } from "@/lib/film/sync";
-import { describePlayType, describeResult } from "@/lib/csv";
+import { canHavePlayPenalty, describePlayPenalty, describePlayType, describeResult, isNoPlay, shortPlayLabel } from "@/lib/csv";
 import PlayEntry, { type PlayEntryResult } from "./PlayEntry";
 import PenaltyEntry from "./PenaltyEntry";
 import SpotEditor from "./SpotEditor";
@@ -171,8 +171,11 @@ export default function PlayByPlay({ state, teamName, opponentName, canEdit, onC
                           .join(" · ")}
                       </p>
                       <p className="font-bold text-gray-800">
+                        {e.playPenalty && e.playPenalty.result !== "declined" && (
+                          <span className="mr-1.5 rounded bg-yellow-300 px-1.5 py-0.5 align-middle text-[10px] font-black uppercase text-yellow-900">Flag</span>
+                        )}
                         {describePlayType(e)}
-                        {!marker && e.playType !== "penalty" && !e.isPointAfter && !e.isOvertimeConversion && e.playType !== "punt" && e.playType !== "coverage_sack" && !(e.sack && e.sackType === "coverage")
+                        {isNoPlay(e) ? " · No play" : !marker && e.playType !== "penalty" && !e.isPointAfter && !e.isOvertimeConversion && e.playType !== "punt" && e.playType !== "coverage_sack" && !(e.sack && e.sackType === "coverage")
                           ? ` · ${e.yards >= 0 ? "+" : ""}${e.yards} yds`
                           : ""}
                       </p>
@@ -223,6 +226,27 @@ export default function PlayByPlay({ state, teamName, opponentName, canEdit, onC
           key={`${editing.entry.id}-${editing.index}`}
           editing={editing}
           state={state}
+          title={
+            editing.isNew
+              ? `Insert play #${(numbers.slice(0, editing.index).filter((n) => n !== null).length) + 1}`
+              : numbers[editing.index] !== null
+                ? `Edit #${numbers[editing.index]}`
+                : `Edit ${describePlayType(editing.entry).toLowerCase()}`
+          }
+          prevPlay={
+            !editing.isNew &&
+            editing.entry.playType === "penalty" &&
+            canHavePlayPenalty(entries[editing.index - 1]) &&
+            !entries[editing.index - 1].playPenalty
+              ? { entry: entries[editing.index - 1], label: shortPlayLabel(entries, editing.index - 1) }
+              : null
+          }
+          onMoveToPlay={(penalty) => {
+            const next = entries.slice();
+            next[editing.index - 1] = { ...next[editing.index - 1], playPenalty: penalty };
+            next.splice(editing.index, 1);
+            void commit(next);
+          }}
           beforeLos={editing.index > 0 ? timeline[editing.index - 1]?.lineOfScrimmage ?? 5 : 5}
           teamName={teamName}
           opponentName={opponentName}
@@ -238,6 +262,9 @@ export default function PlayByPlay({ state, teamName, opponentName, canEdit, onC
 function EntryEditor({
   editing,
   state,
+  title,
+  prevPlay,
+  onMoveToPlay,
   beforeLos,
   teamName,
   opponentName,
@@ -247,6 +274,10 @@ function EntryEditor({
 }: {
   editing: NonNullable<Editing>;
   state: GameState;
+  title: string;
+  /** For a penalty entry: the snap before it, which the foul can be moved onto. */
+  prevPlay: { entry: Play; label: string } | null;
+  onMoveToPlay: (penalty: PlayPenalty) => void;
   beforeLos: number;
   teamName: string;
   opponentName: string;
@@ -270,6 +301,10 @@ function EntryEditor({
     };
   });
   const [points, setPoints] = useState(e.points ?? 1);
+  // Snap: the foul on it, if any, and whether its form is open.
+  const [editingFoul, setEditingFoul] = useState(false);
+  const asLogged = withLoggedOutcome(e);
+  const keptPenalty = asLogged.playPenalty;
   const roster = state.roster ?? [];
   const base = identity(e);
   const isSnap = ["pass", "run", "punt", "coverage_sack"].includes(e.playType);
@@ -301,12 +336,66 @@ function EntryEditor({
           key={possession}
           state={{ possession, yardsToGo: e.yardsToGo, lineOfScrimmage: e.lineOfScrimmage }}
           roster={roster}
-          initial={possession === e.possession ? e : { ...e, possession, passer: null, receiver: null, rusher: null, defender: null, defender2: null }}
+          initial={possession === e.possession ? asLogged : { ...asLogged, possession, passer: null, receiver: null, rusher: null, defender: null, defender2: null }}
           submitLabel={editing.isNew ? "Add play" : "Save play"}
-          onSubmit={(data: PlayEntryResult) => onSave({ ...base, ...data, possession } as Play)}
+          onSubmit={(data: PlayEntryResult) =>
+            onSave({ ...base, ...data, possession, ...(keptPenalty ? { playPenalty: keptPenalty } : {}) } as Play)
+          }
         />
       </>
     );
+    if (!editing.isNew && canHavePlayPenalty(e)) {
+      const playLabel = { entry: e, label: shortPlayLabel(state.plays, editing.index) };
+      body = editingFoul ? (
+        <>
+          <PenaltyEntry
+            lineOfScrimmage={e.lineOfScrimmage}
+            play={playLabel}
+            initialPlay={keptPenalty}
+            onlyOnPlay
+            submitLabel="Save penalty"
+            onSubmit={() => {}}
+            onSubmitPlay={(penalty) => onSave({ ...asLogged, playPenalty: penalty })}
+          />
+          <button type="button" onClick={() => setEditingFoul(false)} className="mt-3 w-full rounded-2xl bg-white py-3 font-bold text-gray-700 shadow">
+            Back to the play
+          </button>
+        </>
+      ) : (
+        <>
+          <div className="mb-4 rounded-2xl bg-white p-4 shadow-xl">
+            <p className="mb-2 text-sm font-bold text-gray-700">Penalty on this play</p>
+            {keptPenalty ? (
+              <>
+                <p className="mb-3 text-sm text-gray-800">{describePlayPenalty(keptPenalty)}</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" onClick={() => setEditingFoul(true)} className="rounded-xl bg-gray-100 py-2 font-bold">
+                    Change penalty
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!confirm("Remove the penalty from this play? It will count as logged.")) return;
+                      const { playPenalty: _gone, ...rest } = asLogged;
+                      void _gone;
+                      onSave(rest as Play);
+                    }}
+                    className="rounded-xl bg-red-50 py-2 font-bold text-red-700"
+                  >
+                    Remove penalty
+                  </button>
+                </div>
+              </>
+            ) : (
+              <button type="button" onClick={() => setEditingFoul(true)} className="w-full rounded-xl bg-red-50 py-2 font-bold text-red-700">
+                + Add a penalty on this play
+              </button>
+            )}
+          </div>
+          {body}
+        </>
+      );
+    }
   } else if (e.playType === "spot_adjustment") {
     body = (
       <div className="rounded-2xl bg-white p-6 shadow-xl">
@@ -332,7 +421,10 @@ function EntryEditor({
         {sidePicker("Who had the ball?")}
         <PenaltyEntry
           lineOfScrimmage={beforeLos}
+          play={prevPlay}
+          onSubmitPlay={onMoveToPlay}
           initial={{
+            timing: e.penaltyTiming ?? "before_snap",
             yards: Math.abs(e.yards ?? 0),
             onOffense: e.onOffense,
             lossOfDown: e.lossOfDown,
@@ -352,6 +444,7 @@ function EntryEditor({
               ...(data.automaticFirstDown ? { automaticFirstDown: true } : {}),
               ...(data.penaltyCode ? { penaltyCode: data.penaltyCode } : {}),
               ...(data.penaltyName ? { penaltyName: data.penaltyName } : {}),
+              ...(data.timing ? { penaltyTiming: data.timing } : {}),
             } as Play)
           }
         />
@@ -505,7 +598,7 @@ function EntryEditor({
       <div className="mx-auto max-w-2xl">
         <div className="mb-3 flex items-center justify-between rounded-2xl bg-white p-4 shadow-xl">
           <div>
-            <p className="text-lg font-bold">{editing.isNew ? `Insert play #${editing.index + 1}` : `Edit #${editing.index + 1}`}</p>
+            <p className="text-lg font-bold">{title}</p>
             <p className="text-xs text-gray-500">The score and all stats are recalculated when you save.</p>
           </div>
           <button type="button" onClick={onCancel} disabled={busy} className="rounded-lg bg-gray-200 px-3 py-2 text-sm font-bold">
