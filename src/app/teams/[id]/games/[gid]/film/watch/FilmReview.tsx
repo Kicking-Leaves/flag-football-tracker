@@ -196,7 +196,7 @@ export default function FilmReview(props: Props) {
   const [wholeGame, setWholeGame] = useState(false);
   const [loop, setLoop] = useState(true);
   const [rate, setRate] = useState(1);
-  const [showBug, setShowBug] = useState(false);
+  const [showBug, setShowBug] = useState(true);
   // One choice for both the on-screen scoreboard and downloads.
   const [bugPosition, setBugPosition] = useState<ScorebugPosition>("top-center");
   const [time, setTime] = useState(0);
