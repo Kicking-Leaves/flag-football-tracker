@@ -321,3 +321,39 @@ describe("scoreboard position", () => {
     expect(holder.props.style.bottom).toBeUndefined();
   });
 });
+
+import { cameraNumberFromFile, planCameraImports, MAX_ANGLES } from "./lib.mjs";
+
+describe("camera angles", () => {
+  const now = Date.parse("2026-11-28T20:00:00Z");
+  const old = new Date(now - 10 * 60_000).toISOString();
+  const file = (name) => ({ id: name, name, mimeType: "video/mp4", size: "1000", md5Checksum: "abc", modifiedTime: old });
+
+  it("reads the camera number from the file name", () => {
+    expect(cameraNumberFromFile("Cam1-REC_0002.MP4")).toBe(1);
+    expect(cameraNumberFromFile("cam_04.mov")).toBe(4);
+    expect(cameraNumberFromFile("Camera 3 sideline.mp4")).toBe(3);
+    expect(cameraNumberFromFile("REC_0003.MP4")).toBeNull();
+    expect(cameraNumberFromFile("Webcam.mp4")).toBeNull();
+  });
+
+  it("names a camera's files alike so they become one angle", () => {
+    const plan = planCameraImports(
+      [file("Cam1-REC_0003.MP4"), file("Cam2-REC_0003.MP4"), file("Cam1-REC_0004.MP4"), file("GX010.MP4")],
+      [],
+      now,
+    );
+    expect(plan.map((p) => [p.file.name, p.name, p.position])).toEqual([
+      ["Cam1-REC_0003.MP4", "Camera 1", 0],
+      ["Cam1-REC_0004.MP4", "Camera 1", 0],
+      ["Cam2-REC_0003.MP4", "Camera 2", 1],
+      ["GX010.MP4", "Camera 3", 2],
+    ]);
+  });
+
+  it("joins files to cameras already imported and keeps to the angle limit", () => {
+    const existing = Array.from({ length: MAX_ANGLES }, (_, i) => ({ name: `Camera ${i + 1}`, drive_file_id: `x${i}` }));
+    const plan = planCameraImports([file("Cam4-REC_0002.MP4"), file("Cam9-REC_0001.MP4"), file("other.mp4")], existing, now);
+    expect(plan.map((p) => p.name)).toEqual(["Camera 4"]);
+  });
+});
