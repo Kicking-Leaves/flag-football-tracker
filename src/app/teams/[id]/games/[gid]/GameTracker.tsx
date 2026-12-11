@@ -16,6 +16,7 @@ import OvertimeSetupDialog from "@/components/game/OvertimeSetupDialog";
 import OvertimeConversionEntry from "@/components/game/OvertimeConversionEntry";
 import InGameStatsPanel from "@/components/game/InGameStatsPanel";
 import PlayByPlay from "@/components/game/PlayByPlay";
+import { keepFilmTimes } from "@/lib/film/sync";
 import SpotEditor from "@/components/game/SpotEditor";
 import LogSnap from "@/components/game/LogSnap";
 import { awaitingPointAfter, lastScoringCheckEntry, localIsoTimestamp, MIDFIELD, onsideAvailable, type OnsideOutcome } from "@/lib/game-engine";
@@ -694,7 +695,12 @@ export default function GameTracker({
               teamName={teamName}
               opponentName={opponentName}
               canEdit
-              onChange={(entries) => game.replaceEntries(entries)}
+              onChange={async (entries) => {
+                // Keep snaps a coach set on film (maybe on another device) since this page loaded.
+                const { data } = await supabase.from("rr_games").select("game_data").eq("id", gameId).single();
+                const saved = (data?.game_data as GameState | null)?.plays ?? [];
+                game.replaceEntries(keepFilmTimes(entries, saved));
+              }}
             />
           </div>
         </div>
