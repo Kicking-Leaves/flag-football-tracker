@@ -196,7 +196,7 @@ export default function FilmReview(props: Props) {
   const [wholeGame, setWholeGame] = useState(false);
   const [loop, setLoop] = useState(true);
   const [rate, setRate] = useState(1);
-  const [showBug, setShowBug] = useState(false);
+  const [showBug, setShowBug] = useState(true);
   // One choice for both the on-screen scoreboard and downloads.
   const [bugPosition, setBugPosition] = useState<ScorebugPosition>("top-center");
   const [time, setTime] = useState(0);
@@ -645,7 +645,7 @@ export default function FilmReview(props: Props) {
                 ? "Whole game"
                 : selected
                   ? selected.kind === "play"
-                    ? `${selected.label}${selected.touchdown ? " · TD" : ""}${selected.turnover ? " · TO" : ""}`
+                    ? `${selected.label}${selected.touchdown ? " · TD" : ""}${selected.safety ? " · Safety" : ""}${selected.tryPoints ? ` · +${selected.tryPoints}` : ""}${selected.turnover ? " · TO" : ""}`
                     : selected.title
                   : "Pick a play below"}
             </p>
@@ -1010,8 +1010,7 @@ export default function FilmReview(props: Props) {
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="font-medium">
                       {item.kind === "play" ? item.label : item.title}
-                      {item.kind === "play" && item.touchdown && <span className="ml-1.5 text-amber-400">TD</span>}
-                      {item.kind === "play" && item.turnover && <span className="ml-1.5 text-red-400">TO</span>}
+                      {item.kind === "play" && <ScoringBadges item={item} />}
                       {item.kind === "play" && item.adjusted && (
                         <span className="ml-1.5 text-xs text-emerald-400" title="A coach set this play's start and end">
                           trimmed
@@ -1137,6 +1136,19 @@ interface ScrubMarker {
  * shows the time there and the play under the pointer; a tap on a marker
  * opens that play, anywhere else jumps the video there.
  */
+/** TD, safety, good try and turnover tags beside a play's label. */
+function ScoringBadges({ item }: { item: FilmPlayItem }) {
+  const badge = "ml-1.5 rounded px-1.5 py-0.5 align-middle text-xs font-bold";
+  return (
+    <>
+      {item.touchdown && <span className={`${badge} bg-amber-400/15 text-amber-400`}>TD</span>}
+      {item.safety && <span className={`${badge} bg-amber-400/15 text-amber-400`}>SAFETY</span>}
+      {item.tryPoints > 0 && <span className={`${badge} bg-emerald-400/15 text-emerald-400`}>+{item.tryPoints}</span>}
+      {item.turnover && <span className={`${badge} bg-red-400/15 text-red-400`}>TO</span>}
+    </>
+  );
+}
+
 function Scrubber({
   durationS,
   time,
@@ -1243,7 +1255,7 @@ function Scrubber({
           <div
             key={p.key}
             className={`absolute top-0 h-3 w-[3px] -translate-x-1/2 ${
-              p.touchdown ? "bg-amber-400" : p.turnover ? "bg-red-500" : "bg-gray-400"
+              p.touchdown || p.safety ? "bg-amber-400" : p.turnover ? "bg-red-500" : p.tryPoints ? "bg-emerald-400" : "bg-gray-400"
             } ${p.key === selectedKey || p.key === near?.item.key ? "ring-2 ring-white" : ""}`}
             style={{ left: `${(seconds / durationS) * 100}%` }}
           />

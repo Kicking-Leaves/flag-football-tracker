@@ -254,3 +254,23 @@ describe("Set snap here", () => {
     expect(Date.parse(timesFromFilmSnap(early, snap).recordedAt!)).toBeGreaterThan(snap);
   });
 });
+
+describe("scoring tags", () => {
+  it("marks safeties and good tries", () => {
+    const at = (s: number) => new Date(T0 + s * 1000).toISOString();
+    const base = { id: 1, down: 1, yardsToGo: 12, lineOfScrimmage: 5, possession: "team" } as Play;
+    const plays: Play[] = [
+      { ...base, id: 1, playType: "pass", complete: false, safety: true, recordedAt: at(10) },
+      { ...base, id: 2, playType: "point_after", isPointAfter: true, attempt: 2, success: true, points: 2, recordedAt: at(40) },
+      { ...base, id: 3, playType: "point_after", isPointAfter: true, attempt: 3, success: false, points: 0, recordedAt: at(70) },
+      { ...base, id: 4, playType: "run", yards: 3, recordedAt: at(100) },
+    ];
+    const items = buildPlayItems(plays, []);
+    expect(items.map((p) => [p.safety, p.tryPoints])).toEqual([
+      [true, 0],
+      [false, 2],
+      [false, 0],
+      [false, 0],
+    ]);
+  });
+});

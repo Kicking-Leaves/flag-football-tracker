@@ -205,6 +205,10 @@ export interface FilmPlayItem {
   /** Player ids involved, for the player filter. */
   players: string[];
   touchdown: boolean;
+  /** The offense gave up a safety. */
+  safety: boolean;
+  /** Points from a good try (PAT, 2- or 3-pt, OT conversion); 0 otherwise. */
+  tryPoints: number;
   turnover: boolean;
   penalty: boolean;
 }
@@ -260,6 +264,9 @@ export function buildPlayItems(
       label: playLabel(number, entry),
       players: [entry.passer, entry.receiver, entry.rusher, entry.defender, entry.defender2].filter((x): x is string => Boolean(x)),
       touchdown: Boolean(entry.touchdown || entry.interceptionReturnTD || entry.fumbleReturnTD),
+      safety: Boolean(entry.safety),
+      tryPoints:
+        (entry.isPointAfter || entry.isOvertimeConversion) && entry.success ? (entry.points ?? entry.attempt ?? 0) : 0,
       turnover: Boolean(entry.interception || entry.fumble === "lost" || entry.turnover),
       penalty: entry.playType === "penalty",
     });
