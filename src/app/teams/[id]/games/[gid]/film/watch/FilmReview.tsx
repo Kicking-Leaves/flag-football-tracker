@@ -194,7 +194,7 @@ export default function FilmReview(props: Props) {
   const selected =
     playItems.find((p) => p.key === selectedKey) ?? clipItems.find((c) => c.key === selectedKey) ?? null;
   const [wholeGame, setWholeGame] = useState(false);
-  const [loop, setLoop] = useState(true);
+  const [loop, setLoop] = useState(false);
   const [rate, setRate] = useState(1);
   const [showBug, setShowBug] = useState(true);
   // One choice for both the on-screen scoreboard and downloads.
