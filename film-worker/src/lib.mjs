@@ -188,7 +188,8 @@ export function parseGameFolderName(name, { teamCode } = {}) {
  * its name is the team's code or name, or ends with the code ("Woodinville JV").
  */
 export function teamForFolder(folderName, teams) {
-  const name = squash(folderName);
+  // A season year doesn't change the team: "Varsity 2026" is the Varsity folder.
+  const name = parseFolderDate(folderName) ? squash(folderName) : squash(folderName).replace(/(19|20)\d\d$/, "");
   if (!name) return null;
   return (
     teams.find((t) => name === t.code || name === squash(t.name)) ??
@@ -197,20 +198,58 @@ export function teamForFolder(folderName, teams) {
   );
 }
 
-const SCHOOL_WORDS = /(highschool|high|school|hs|academy|prep)$/;
+// Words that don't tell opponents apart: school words and team levels.
+const FILLER_WORDS = new Set(["the", "high", "school", "hs", "academy", "prep", "jv", "varsity", "frosh", "freshman"]);
+// Common spellings of the same word, folded to one form.
+const SAME_WORD = { mount: "mt", saint: "st", fort: "ft" };
 
-/** Loose opponent match: "monroe" ~ "Monroe", "Monroe HS", "Monroe High School". */
+/**
+ * An opponent name reduced to what identifies it: lowercase words without
+ * punctuation, abbreviations folded ("Mount" = "Mt", "Saint" = "St"), school
+ * and level words dropped ("High School", "JV", "C-Team").
+ */
+export function opponentKey(text) {
+  const words = String(text ?? "")
+    .toLowerCase()
+    .replace(/\bc[\s_-]*team\b/g, " ")
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .map((w) => SAME_WORD[w] ?? w);
+  const kept = words.filter((w) => !FILLER_WORDS.has(w));
+  return (kept.length ? kept : words).join("");
+}
+
+/** Edits (insert, delete, change one letter) to turn a into b. */
+export function editDistance(a, b) {
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+/**
+ * How well a folder's opponent matches a logged opponent: 2 = the same once
+ * spelling is normalized ("Mount-Si" = "Mt. Si" = "Mt Si JV"), 1 = a small typo
+ * ("Bothel" ~ "Bothell"; one letter off, two for long names), 0 = different.
+ */
+export function opponentMatchScore(folderOpponent, gameOpponent) {
+  const a = opponentKey(folderOpponent);
+  const b = opponentKey(gameOpponent);
+  if (!a || !b) return 0;
+  if (a === b) return 2;
+  const shorter = Math.min(a.length, b.length);
+  const allowed = shorter >= 9 ? 2 : shorter >= 5 ? 1 : 0;
+  return allowed && editDistance(a, b) <= allowed ? 1 : 0;
+}
+
+/** Loose opponent match: "monroe" ~ "Monroe HS", "Mount-Si" ~ "Mt. Si", "Bothel" ~ "Bothell". */
 export function opponentMatches(folderOpponent, gameOpponent) {
-  const a = squash(folderOpponent);
-  const b = squash(gameOpponent);
-  if (!a || !b) return false;
-  if (a === b) return true;
-  const strip = (s) => {
-    let out = s;
-    while (SCHOOL_WORDS.test(out) && out.replace(SCHOOL_WORDS, "")) out = out.replace(SCHOOL_WORDS, "");
-    return out;
-  };
-  return strip(a) === strip(b);
+  return opponentMatchScore(folderOpponent, gameOpponent) > 0;
 }
 
 /** A game's calendar date where the team plays (Pacific time). */
@@ -229,8 +268,12 @@ export function matchGame(parsed, games, timeZone = "America/Los_Angeles") {
   const [y, m, d] = parsed.date.split("-").map(Number);
   const when = `${m}/${d}/${String(y).slice(2)}`;
   if (sameDay.length === 0) return { error: `No game logged on ${when} yet. It'll match once the scorekeeper creates it.` };
-  const matches = sameDay
-    .filter((g) => opponentMatches(parsed.opponent, g.opponent_name))
+  // Exact (normalized) matches win over typo matches.
+  const scored = sameDay.map((g) => ({ g, score: opponentMatchScore(parsed.opponent, g.opponent_name) }));
+  const best = Math.max(0, ...scored.map((x) => x.score));
+  const matches = scored
+    .filter((x) => best > 0 && x.score === best)
+    .map((x) => x.g)
     .sort((a, b) => Date.parse(a.game_date) - Date.parse(b.game_date) || Date.parse(a.created_at) - Date.parse(b.created_at));
   if (matches.length === 0) {
     const names = [...new Set(sameDay.map((g) => g.opponent_name))].join(", ");
