@@ -102,6 +102,19 @@ export function timesFromFilmSnap(e: Play, snapWall: number): Pick<Play, "snapAt
   return { snapAt: new Date(snapWall).toISOString(), recordedAt, timedFromFilm: true };
 }
 
+/**
+ * Keeps snap times a coach set on film (possibly from another device since
+ * this copy of the game was loaded) when saving play-by-play edits.
+ */
+export function keepFilmTimes(entries: Play[], saved: Play[]): Play[] {
+  const fromFilm = new Map(saved.filter((e) => e.timedFromFilm).map((e) => [e.id, e]));
+  if (fromFilm.size === 0) return entries;
+  return entries.map((e) => {
+    const f = fromFilm.get(e.id);
+    return f && !e.timedFromFilm ? { ...e, snapAt: f.snapAt, recordedAt: f.recordedAt, timedFromFilm: true } : e;
+  });
+}
+
 /** The play's window in wall time, from its Log Snap tap or worked back from when it was logged. */
 export function estimatePlayWindow(e: Play, loggedAt: number): { startAt: number; endAt: number; fromSnap: boolean } {
   const length = estimatePlayMs(e);

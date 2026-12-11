@@ -19,6 +19,7 @@ import {
   LEAD_IN_MS,
   AFTER_WHISTLE_MS,
   timesFromFilmSnap,
+  keepFilmTimes,
 } from "../film/sync";
 import type { FilmClip } from "../film/types";
 import type { GameState, Play, PlayData } from "../types";
@@ -272,5 +273,22 @@ describe("scoring tags", () => {
       [false, 0],
       [false, 0],
     ]);
+  });
+});
+
+describe("keepFilmTimes", () => {
+  it("keeps snaps set on film when an older copy of the game is saved", () => {
+    const base = { down: 1, yardsToGo: 12, lineOfScrimmage: 5, possession: "team", playType: "run" } as Play;
+    const stale: Play[] = [
+      { ...base, id: 1, yards: 7, recordedAt: "2026-12-10T18:00:20Z" },
+      { ...base, id: 2, yards: 3 }, // inserted after the game, no time yet
+    ];
+    const saved: Play[] = [
+      { ...base, id: 1, yards: 5, recordedAt: "2026-12-10T18:00:20Z" },
+      { ...base, id: 2, yards: 3, snapAt: "2026-12-10T18:01:00Z", recordedAt: "2026-12-10T18:01:10Z", timedFromFilm: true },
+    ];
+    const out = keepFilmTimes(stale, saved);
+    expect(out[0]).toBe(stale[0]); // the edit wins
+    expect(out[1]).toMatchObject({ yards: 3, snapAt: "2026-12-10T18:01:00Z", recordedAt: "2026-12-10T18:01:10Z", timedFromFilm: true });
   });
 });

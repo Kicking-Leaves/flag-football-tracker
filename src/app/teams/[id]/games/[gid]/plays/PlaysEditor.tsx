@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { saveGameState } from "@/lib/db";
 import { rebuildGame } from "@/lib/game-engine";
+import { keepFilmTimes } from "@/lib/film/sync";
 import PlayByPlay from "@/components/game/PlayByPlay";
 import type { GameState, Play } from "@/lib/types";
 
@@ -26,8 +27,13 @@ export default function PlaysEditor({
   const [state, setState] = useState(initialState);
 
   async function onChange(entries: Play[]) {
-    const next = rebuildGame(state, entries);
-    await saveGameState(createClient(), gameId, next);
+    const supabase = createClient();
+    // A coach may have set snaps on film (on another device) since this page
+    // loaded; don't overwrite them.
+    const { data } = await supabase.from("rr_games").select("game_data").eq("id", gameId).single();
+    const saved = (data?.game_data as GameState | null)?.plays ?? [];
+    const next = rebuildGame(state, keepFilmTimes(entries, saved));
+    await saveGameState(supabase, gameId, next);
     setState(next);
     router.refresh();
   }
