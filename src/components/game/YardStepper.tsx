@@ -1,5 +1,7 @@
 "use client";
 
+import YardInput from "./YardInput";
+
 /** A yard line picker: −5 / −1 / number / +1 / +5, clamped to [min, max]. */
 export default function YardStepper({
   value,
@@ -22,17 +24,12 @@ export default function YardStepper({
     <div className="grid grid-cols-5 items-center gap-1.5">
       <button type="button" onClick={() => set(value - 5)} className={btn}>−5</button>
       <button type="button" onClick={() => set(value - 1)} className={btn}>−1</button>
-      <input
-        type="number"
-        inputMode="numeric"
+      <YardInput
+        value={value}
+        onChange={set}
         min={min}
         max={max}
-        value={value}
-        onChange={(e) => {
-          const n = parseInt(e.target.value, 10);
-          if (Number.isFinite(n)) set(n);
-        }}
-        aria-label={label}
+        label={label}
         className="w-full rounded-lg border-2 px-1 py-1.5 text-center text-lg font-bold"
       />
       <button type="button" onClick={() => set(value + 1)} className={btn}>+1</button>

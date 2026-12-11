@@ -4,6 +4,10 @@ import { useState } from "react";
 import { FIELD_MAX, FIELD_MIN, FIRST_DOWN_LINES, getFirstDownTargetLine, type SpotData } from "@/lib/game-engine";
 import { ordinal } from "@/lib/scorebug";
 import type { Possession } from "@/lib/types";
+import YardInput from "./YardInput";
+
+/** Yard lines worth one tap: own 5, 10, the 17/33 lines, midfield, 40, 45. */
+const QUICK_SPOTS = [5, 10, 17, 25, 33, 40, 45];
 
 /**
  * Set the ball, down and spot by hand: the scorer fixing the field state
@@ -85,16 +89,12 @@ export default function SpotEditor({
           <button type="button" onClick={() => nudge(-1)} className="rounded-xl bg-gray-100 py-3 font-bold">
             −1
           </button>
-          <input
-            type="number"
-            inputMode="numeric"
+          <YardInput
+            value={los}
+            onChange={setLos}
             min={FIELD_MIN}
             max={FIELD_MAX - 1}
-            value={los}
-            onChange={(e) => {
-              const n = parseInt(e.target.value, 10);
-              if (Number.isFinite(n)) setLos(Math.max(FIELD_MIN, Math.min(FIELD_MAX - 1, n)));
-            }}
+            label="Ball on"
             className="w-full rounded-xl border-2 py-2 text-center text-2xl font-bold"
           />
           <button type="button" onClick={() => nudge(1)} className="rounded-xl bg-gray-100 py-3 font-bold">
@@ -103,6 +103,20 @@ export default function SpotEditor({
           <button type="button" onClick={() => nudge(5)} className="rounded-xl bg-gray-100 py-3 font-bold">
             +5
           </button>
+        </div>
+        {/* One tap to the usual spots: own 5 (start of a drive), the line-to-gain lines, midfield. */}
+        <div className="mt-2 grid grid-cols-7 gap-1">
+          {QUICK_SPOTS.map((y) => (
+            <button
+              key={y}
+              type="button"
+              onClick={() => setLos(y)}
+              aria-label={`Ball on ${y}`}
+              className={`rounded-lg py-2 text-sm font-bold ${los === y ? "bg-gray-800 text-white" : "bg-gray-100 text-gray-700"}`}
+            >
+              {y}
+            </button>
+          ))}
         </div>
       </div>
 
