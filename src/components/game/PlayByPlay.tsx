@@ -23,6 +23,14 @@ interface PlayByPlayProps {
 
 type Editing = { index: number; entry: Play; isNew: boolean } | null;
 
+/** What can be inserted into the log from play-by-play. */
+type InsertType = "run" | "penalty" | "spot_adjustment";
+const INSERT_TYPES: { type: InsertType; label: string }[] = [
+  { type: "run", label: "Play" },
+  { type: "penalty", label: "Penalty" },
+  { type: "spot_adjustment", label: "Spot change" },
+];
+
 const ORDINAL = ["", "1st", "2nd", "3rd", "4th"];
 
 function situation(e: Play): string {
@@ -223,11 +231,13 @@ export default function PlayByPlay({ state, teamName, opponentName, canEdit, onC
 
       {editing && (
         <EntryEditor
-          key={`${editing.entry.id}-${editing.index}`}
+          key={`${editing.entry.id}-${editing.index}-${editing.entry.playType}`}
           editing={editing}
           state={state}
           title={
-            editing.isNew
+            editing.isNew && editing.entry.playType === "spot_adjustment"
+              ? "Insert spot change"
+              : editing.isNew
               ? `Insert play #${(numbers.slice(0, editing.index).filter((n) => n !== null).length) + 1}`
               : numbers[editing.index] !== null
                 ? `Edit #${numbers[editing.index]}`
@@ -252,6 +262,19 @@ export default function PlayByPlay({ state, teamName, opponentName, canEdit, onC
           opponentName={opponentName}
           busy={busy}
           onCancel={() => setEditing(null)}
+          onRetype={(type) =>
+            setEditing((ed) =>
+              ed && {
+                ...ed,
+                entry: {
+                  ...ed.entry,
+                  playType: type,
+                  yards: 0,
+                  ...(type === "penalty" ? { onOffense: true, lossOfDown: false } : {}),
+                },
+              },
+            )
+          }
           onSave={save}
         />
       )}
@@ -270,6 +293,7 @@ function EntryEditor({
   opponentName,
   busy,
   onCancel,
+  onRetype,
   onSave,
 }: {
   editing: NonNullable<Editing>;
@@ -283,6 +307,8 @@ function EntryEditor({
   opponentName: string;
   busy: boolean;
   onCancel: () => void;
+  /** Inserting: switch what kind of entry it is. */
+  onRetype: (type: InsertType) => void;
   onSave: (entry: Play) => void;
 }) {
   const e = editing.entry;
@@ -605,6 +631,23 @@ function EntryEditor({
             Cancel
           </button>
         </div>
+        {editing.isNew && !busy && (
+          <div className="mb-3 grid grid-cols-3 gap-2 rounded-2xl bg-white p-3 shadow-xl">
+            {INSERT_TYPES.map(({ type, label }) => {
+              const on = type === "run" ? isSnap : e.playType === type;
+              return (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => !on && onRetype(type)}
+                  className={`rounded-xl py-2 text-sm font-bold ${on ? "bg-gray-800 text-white" : "bg-gray-100"}`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        )}
         {busy ? <p className="rounded-2xl bg-white p-6 text-center shadow">Saving…</p> : body}
       </div>
     </div>
