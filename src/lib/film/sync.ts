@@ -414,3 +414,45 @@ export function cutRange(
     endAt: wallAtVideo(camera, base, endMs / 1000),
   };
 }
+
+/** How long after the previous play an inserted play is timed by default. */
+export const INSERTED_PLAY_GAP_MS = 15_000;
+
+/** `iso` moved by `ms`, written in the same UTC offset ("…-08:00") it came with. */
+export function shiftLocalIso(iso: string, ms: number): string | null {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return null;
+  const m = /([+-])(\d{2}):(\d{2})$/.exec(iso);
+  const offsetMin = m ? (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) : 0;
+  const d = new Date(t + ms + offsetMin * 60_000);
+  const pad = (n: number, w = 2) => String(n).padStart(w, "0");
+  const suffix = m ? `${m[1]}${m[2]}:${m[3]}` : "Z";
+  return (
+    `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}` +
+    `T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}` +
+    `.${pad(d.getUTCMilliseconds(), 3)}${suffix}`
+  );
+}
+
+/**
+ * A default logged time for a play inserted at `index` in the log: 15 seconds
+ * after the closest earlier timed entry, or halfway to the next timed entry if
+ * that comes sooner. With nothing timed before it, 15 seconds before the next.
+ */
+export function insertedPlayTime(entries: Pick<Play, "recordedAt">[], index: number): string | undefined {
+  let prev: string | undefined;
+  for (let i = Math.min(index, entries.length) - 1; i >= 0 && !prev; i--) {
+    if (entryWallMs(entries[i]) !== null) prev = entries[i].recordedAt;
+  }
+  let next: string | undefined;
+  for (let i = Math.max(index, 0); i < entries.length && !next; i++) {
+    if (entryWallMs(entries[i]) !== null) next = entries[i].recordedAt;
+  }
+  if (prev) {
+    const gap = next ? Date.parse(next) - Date.parse(prev) : Infinity;
+    const shift = gap >= 0 && gap < 2 * INSERTED_PLAY_GAP_MS ? Math.round(gap / 2) : INSERTED_PLAY_GAP_MS;
+    return shiftLocalIso(prev, shift) ?? undefined;
+  }
+  if (next) return shiftLocalIso(next, -INSERTED_PLAY_GAP_MS) ?? undefined;
+  return undefined;
+}

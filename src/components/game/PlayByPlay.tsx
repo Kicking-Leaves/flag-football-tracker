@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import type { GameState, Play, Possession, TryPoints } from "@/lib/types";
 import { isMarker, onsideOutcomeOf, replayTimeline } from "@/lib/game-engine";
 import YardStepper from "./YardStepper";
+import { insertedPlayTime } from "@/lib/film/sync";
 import { describePlayType, describeResult } from "@/lib/csv";
 import PlayEntry, { type PlayEntryResult } from "./PlayEntry";
 import PenaltyEntry from "./PenaltyEntry";
@@ -109,6 +110,7 @@ export default function PlayByPlay({ state, teamName, opponentName, canEdit, onC
         lineOfScrimmage: s.lineOfScrimmage,
         firstDownTarget: s.firstDownTarget,
         half: s.half,
+        recordedAt: insertedPlayTime(entries, index + 1),
       },
     });
   }

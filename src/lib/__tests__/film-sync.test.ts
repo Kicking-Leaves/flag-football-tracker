@@ -20,6 +20,8 @@ import {
   AFTER_WHISTLE_MS,
   timesFromFilmSnap,
   keepFilmTimes,
+  insertedPlayTime,
+  shiftLocalIso,
 } from "../film/sync";
 import type { FilmClip } from "../film/types";
 import type { GameState, Play, PlayData } from "../types";
@@ -290,5 +292,27 @@ describe("keepFilmTimes", () => {
     const out = keepFilmTimes(stale, saved);
     expect(out[0]).toBe(stale[0]); // the edit wins
     expect(out[1]).toMatchObject({ yards: 3, snapAt: "2026-12-10T18:01:00Z", recordedAt: "2026-12-10T18:01:10Z", timedFromFilm: true });
+  });
+});
+
+describe("insertedPlayTime", () => {
+  const t = (s: string) => ({ recordedAt: `2026-12-10T19:${s}.000-08:00` });
+  it("is 15 seconds after the previous play, in its offset", () => {
+    expect(insertedPlayTime([t("04:30"), t("06:00")], 1)).toBe("2026-12-10T19:04:45.000-08:00");
+  });
+  it("skips untimed entries before it", () => {
+    expect(insertedPlayTime([t("04:30"), {}], 2)).toBe("2026-12-10T19:04:45.000-08:00");
+  });
+  it("splits the gap when the next play is under 30 seconds away", () => {
+    expect(insertedPlayTime([t("04:30"), t("04:50")], 1)).toBe("2026-12-10T19:04:40.000-08:00");
+  });
+  it("goes 15 seconds before the next play when inserted first", () => {
+    expect(insertedPlayTime([t("04:30")], 0)).toBe("2026-12-10T19:04:15.000-08:00");
+  });
+  it("is undefined with nothing timed", () => {
+    expect(insertedPlayTime([{}], 1)).toBeUndefined();
+  });
+  it("crosses midnight and keeps a positive offset", () => {
+    expect(shiftLocalIso("2026-12-10T23:59:50.000+05:30", 15_000)).toBe("2026-12-11T00:00:05.000+05:30");
   });
 });
