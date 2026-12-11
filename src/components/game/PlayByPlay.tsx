@@ -59,6 +59,11 @@ function identity(e: Play): Partial<Play> {
 export default function PlayByPlay({ state, teamName, opponentName, canEdit, onChange }: PlayByPlayProps) {
   const entries = state.plays;
   const timeline = useMemo(() => replayTimeline(state), [state]);
+  // Numbered like Watch Film: markers (spot changes, end of half, …) aren't plays.
+  const numbers = useMemo(() => {
+    let n = 0;
+    return entries.map((e) => (isMarker(e) ? null : ++n));
+  }, [entries]);
   const [editing, setEditing] = useState<Editing>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -156,10 +161,14 @@ export default function PlayByPlay({ state, teamName, opponentName, canEdit, onC
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <p className="text-xs text-gray-500">
-                        #{i + 1}
-                        {clockTime(e) && ` · ${clockTime(e)}`}
-                        {!marker && e.possession && ` · ${sideName(e.possession)} ball`}
-                        {situation(e) && ` · ${situation(e)}`}
+                        {[
+                          numbers[i] !== null && `#${numbers[i]}`,
+                          clockTime(e),
+                          !marker && e.possession && `${sideName(e.possession)} ball`,
+                          situation(e),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </p>
                       <p className="font-bold text-gray-800">
                         {describePlayType(e)}
