@@ -76,6 +76,9 @@ function passOrRun(e: Play): "pass" | "run" | null {
   return null;
 }
 
+/** Switching cameras while playing backs up this much. */
+const SWITCH_BACKUP_MS = 2000;
+
 /** Skip buttons under the video, in seconds. */
 const SKIPS = [-30, -10, -5, 5, 10, 30] as const;
 
@@ -277,8 +280,9 @@ export default function FilmReview(props: Props) {
     if (!next) return;
     const v = videoRef.current;
     if (!v || base === null) return setCameraId(next.parts[0].camera.id);
-    // Stay on the same moment: each camera started recording at a different time.
-    const at = wallAtVideo(camera, base, v.currentTime);
+    // Stay on the same moment (each camera started recording at a different
+    // time). While playing, back up a little so the switch doesn't miss anything.
+    const at = wallAtVideo(camera, base, v.currentTime) - (v.paused ? 0 : SWITCH_BACKUP_MS);
     const part = partAt(next, at);
     pendingSeek.current = { seconds: videoSecondsAt(part.camera, part.base, at), play: !v.paused };
     setCameraId(part.camera.id);
