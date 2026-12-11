@@ -2,8 +2,8 @@ import { gameAccess, requireManage, filmErrorResponse, UUID_RE } from "@/lib/fil
 import { createDriveCameras, deleteFilmCameraRow, getFilmCameras, getFilmWatches, type NewDriveCamera } from "@/lib/film/db";
 import { FilmError, startFilmJob } from "@/lib/film/server";
 import { toCameraViews } from "@/lib/film/views";
+import { angleCount, MAX_ANGLES, MAX_CAMERA_FILES } from "@/lib/film/angles";
 
-const MAX_CAMERAS = 8;
 
 /** GET → the game's cameras (with thumbnail links) and watched folders. Anyone on the team. */
 export async function GET(_request: Request, ctx: RouteContext<"/api/film/games/[gid]/cameras">) {
@@ -41,8 +41,11 @@ export async function POST(request: Request, ctx: RouteContext<"/api/film/games/
     if (picked.length === 0) throw new FilmError("Pick at least one video to import.");
 
     const existing = await getFilmCameras(access.supabase, gid);
-    if (existing.length + picked.length > MAX_CAMERAS) {
-      throw new FilmError(`A game can have up to ${MAX_CAMERAS} cameras.`);
+    if (existing.length + picked.length > MAX_CAMERA_FILES) {
+      throw new FilmError(`A game can have up to ${MAX_CAMERA_FILES} video files.`);
+    }
+    if (angleCount([...existing, ...picked]) > MAX_ANGLES) {
+      throw new FilmError(`A game can have up to ${MAX_ANGLES} cameras. Files from the same camera can share its name.`);
     }
     const created = await createDriveCameras(access.supabase, gid, existing.length, picked);
 

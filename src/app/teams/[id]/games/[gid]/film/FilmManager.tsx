@@ -10,6 +10,7 @@ import {
   type FilmCameraView,
   type FilmWatch,
 } from "@/lib/film/types";
+import { angleCount, cameraNameFromFile } from "@/lib/film/angles";
 
 /** Check often while film is copying; slowly while only waiting on a watched folder. */
 const POLL_MS = 5000;
@@ -120,24 +121,42 @@ export default function FilmManager({
       )}
 
       <section className="mb-6 rounded-2xl bg-white p-5 shadow-xl">
-        <h3 className="mb-3 text-lg font-bold text-gray-800">Cameras ({cameras.length})</h3>
+        <h3 className="mb-1 text-lg font-bold text-gray-800">
+          Cameras ({angleCount(cameras)})
+          {angleCount(cameras) !== cameras.length && (
+            <span className="font-normal text-gray-500"> · {cameras.length} files</span>
+          )}
+        </h3>
+        {cameras.length > 0 && (
+          <p className="mb-3 text-xs text-gray-500">
+            Files with the same camera name play as one angle, in recording order. Rename a file to move it to another
+            camera.
+          </p>
+        )}
         {cameras.length === 0 ? (
           <p className="text-sm text-gray-500">
             {canManage ? "No film yet. Import camera recordings from Google Drive below." : "No film yet for this game."}
           </p>
         ) : (
           <ul className="space-y-3">
-            {cameras.map((c) => (
-              <CameraRow
-                key={c.id}
-                camera={c}
-                canManage={canManage}
-                busy={busy}
-                onRename={() => rename(c)}
-                onDelete={() => remove(c)}
-                onRetry={() => retry(c)}
-              />
-            ))}
+            {[...cameras]
+              .sort(
+                (a, b) =>
+                  a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }) ||
+                  (a.recorded_start_at ?? "").localeCompare(b.recorded_start_at ?? "") ||
+                  (a.source_name ?? "").localeCompare(b.source_name ?? ""),
+              )
+              .map((c) => (
+                <CameraRow
+                  key={c.id}
+                  camera={c}
+                  canManage={canManage}
+                  busy={busy}
+                  onRename={() => rename(c)}
+                  onDelete={() => remove(c)}
+                  onRetry={() => retry(c)}
+                />
+              ))}
           </ul>
         )}
       </section>
@@ -350,7 +369,7 @@ function DriveImport({
       setFolderName(res.folderName);
       setPicks(
         Object.fromEntries(
-          res.files.map((f, i) => [f.id, { selected: !f.imported, name: `Camera ${cameraCount + i + 1}` }]),
+          res.files.map((f, i) => [f.id, { selected: !f.imported, name: cameraNameFromFile(f.name) ?? `Camera ${cameraCount + i + 1}` }]),
         ),
       );
     } catch (err) {

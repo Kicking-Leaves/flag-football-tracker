@@ -68,8 +68,17 @@ export async function renameFilmCamera(supabase: SupabaseClient, id: string, nam
   if (error) throw error;
 }
 
-export async function setFilmCameraNudge(supabase: SupabaseClient, id: string, nudgeMs: number): Promise<void> {
-  const { error } = await supabase.from("rr_film_cameras").update({ nudge_ms: nudgeMs }).eq("id", id);
+/** Saves a camera's sync on all its files: they share the camera's clock. */
+export async function setFilmCameraNudge(
+  supabase: SupabaseClient,
+  camera: Pick<FilmCamera, "game_id" | "name">,
+  nudgeMs: number,
+): Promise<void> {
+  const { error } = await supabase
+    .from("rr_film_cameras")
+    .update({ nudge_ms: nudgeMs })
+    .eq("game_id", camera.game_id)
+    .eq("name", camera.name);
   if (error) throw error;
 }
 

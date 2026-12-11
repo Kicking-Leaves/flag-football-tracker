@@ -31,7 +31,7 @@ import { createClient } from "@supabase/supabase-js";
 import {
   exportArgs,
   exportPath,
-  filesToImport,
+  planCameraImports,
   matchGame,
   md5Matches,
   parseGameFolderName,
@@ -304,7 +304,6 @@ async function runExport(exportId) {
 
 // ---------- Watched folders ----------
 
-const MAX_CAMERAS = 8; // same limit as the app
 
 async function listFolder(folderId) {
   const files = [];
@@ -353,20 +352,20 @@ async function checkWatch(watch) {
   const files = await listFolder(watch.folder_id);
   const { data: cams, error } = await supabase
     .from("rr_film_cameras")
-    .select("drive_file_id")
+    .select("drive_file_id, name")
     .eq("game_id", watch.game_id);
   if (error) throw new Error(error.message);
-  const imported = new Set(cams.map((c) => c.drive_file_id).filter(Boolean));
-  const picks = filesToImport(files, imported, cams.length, MAX_CAMERAS);
+  // Files from the same camera (Cam1-REC_0001, Cam1-REC_0002) share a name: one angle.
+  const picks = planCameraImports(files, cams);
   if (picks.length === 0) return 0;
 
   const { data: created, error: insertError } = await supabase
     .from("rr_film_cameras")
     .insert(
-      picks.map((f, i) => ({
+      picks.map(({ file: f, name, position }) => ({
         game_id: watch.game_id,
-        name: `Camera ${cams.length + i + 1}`,
-        position: cams.length + i,
+        name,
+        position,
         source: "drive",
         drive_file_id: f.id,
         source_name: f.name,

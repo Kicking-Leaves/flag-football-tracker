@@ -24,6 +24,7 @@ import {
   type FilmItem,
   type FilmPlayItem,
 } from "@/lib/film/sync";
+import { groupAngles, nextPart, partAt, partFor, type AnglePart } from "@/lib/film/angles";
 import {
   CLIP_COLUMNS,
   formatBytes,
@@ -122,10 +123,14 @@ export default function FilmReview(props: Props) {
     }
     return { key: item.key, cameraId: null, seconds: null };
   });
+  // `camera` is the file playing now; `angle` is the camera it belongs to.
+  // An angle's files play back to back by their recording times.
   const [cameraId, setCameraId] = useState(opening?.cameraId ?? props.cameras[0].id);
   const camera = cameras.find((c) => c.id === cameraId) ?? cameras[0];
-  const bases = useMemo(() => new Map(cameras.map((c) => [c.id, cameraBaseMs(c, plays)])), [cameras, plays]);
-  const base = bases.get(camera.id) ?? null;
+  const angles = useMemo(() => groupAngles(cameras, plays), [cameras, plays]);
+  const angle = angles.find((a) => a.parts.some((p) => p.camera.id === camera.id)) ?? null;
+  const base = angle?.parts.find((p) => p.camera.id === camera.id)?.base ?? null;
+  const angleName = angle?.name ?? camera.name;
 
   const [clips, setClips] = useState(props.initialClips);
   const [exports, setExports] = useState(props.initialExports);
@@ -202,14 +207,32 @@ export default function FilmReview(props: Props) {
   const wall = base === null ? null : wallAtVideo(camera, base, time);
   const bug = wall === null ? null : scorebugAt(timeline, wall);
   const toVideo = (w: number) => (base === null ? 0 : videoSecondsAt(camera, base, w));
-  const durationS = camera.duration_ms / 1000;
+  const fileDurationS = camera.duration_ms / 1000;
+  // The angle's own timeline: second 0 is when its first file starts.
+  const toAngle = (w: number) => (angle ? (w - angle.startAt) / 1000 : 0);
+  const durationS = angle ? (angle.endAt - angle.startAt) / 1000 : fileDurationS;
+  const angleTime = wall === null ? time : toAngle(wall);
 
   function seekTo(seconds: number, play: boolean) {
     const v = videoRef.current;
     if (!v) return;
-    v.currentTime = Math.min(Math.max(0, seconds), durationS);
+    v.currentTime = Math.min(Math.max(0, seconds), fileDurationS);
     setTime(v.currentTime);
     if (play) void v.play().catch(() => {});
+  }
+
+  /** Show a moment on one of the angle's files, switching files if needed. */
+  function goToPart(part: AnglePart<FilmPlayableCamera>, at: number, play: boolean) {
+    const seconds = videoSecondsAt(part.camera, part.base, at);
+    if (part.camera.id === camera.id) return seekTo(seconds, play);
+    pendingSeek.current = { seconds, play };
+    setCameraId(part.camera.id);
+  }
+
+  /** Show a moment on this angle, on whichever file recorded it. */
+  function goToWall(at: number, play: boolean) {
+    if (!angle) return;
+    goToPart(partAt(angle, at), at, play);
   }
 
   function select(item: FilmItem) {
@@ -219,25 +242,27 @@ export default function FilmReview(props: Props) {
     void track("film_play", {
       teamId: props.teamId,
       gameId: props.gameId,
-      detail: { item: item.kind, camera: camera.name },
+      detail: { item: item.kind, camera: angleName },
     });
-    if (base === null || !onCamera(camera, base, item.startAt, item.endAt)) {
-      setMessage(`${camera.name} didn't record this one. Try another camera.`);
+    const part = angle ? partFor(angle, item.startAt, item.endAt) : null;
+    if (!part) {
+      setMessage(`${angleName} didn't record this one. Try another camera.`);
       return;
     }
-    seekTo(toVideo(item.startAt), true);
+    goToPart(part, item.startAt, true);
   }
 
   /** Skip back or ahead by `seconds`, keeping play/pause as it was. */
   function skip(seconds: number) {
     const v = videoRef.current;
     if (!v) return;
-    const target = Math.min(Math.max(0, v.currentTime + seconds), durationS);
+    if (wall === null || !angle) return seekTo(v.currentTime + seconds, !v.paused);
+    const target = Math.min(Math.max(angle.startAt, wall + seconds * 1000), angle.endAt);
     // Looping a play would snap straight back; skipping out of it means look around.
-    if (loop && !wholeGame && selected && base !== null) {
-      if (target < toVideo(selected.startAt) || target > toVideo(selected.endAt)) setLoop(false);
+    if (loop && !wholeGame && selected) {
+      if (target < selected.startAt || target > selected.endAt) setLoop(false);
     }
-    seekTo(target, !v.paused);
+    goToWall(target, !v.paused);
   }
 
   function step(delta: number) {
@@ -246,17 +271,24 @@ export default function FilmReview(props: Props) {
     if (next) select(next);
   }
 
-  function switchCamera(id: string) {
-    if (id === camera.id) return;
-    const next = cameras.find((c) => c.id === id);
+  function switchAngle(name: string) {
+    if (name === angleName) return;
+    const next = angles.find((a) => a.name === name);
+    if (!next) return;
     const v = videoRef.current;
-    const nextBase = bases.get(id) ?? null;
-    if (next && v && base !== null && nextBase !== null) {
-      // Stay on the same moment: each camera started recording at a different time.
-      const at = wallAtVideo(camera, base, v.currentTime);
-      pendingSeek.current = { seconds: videoSecondsAt(next, nextBase, at), play: !v.paused };
-    }
-    setCameraId(id);
+    if (!v || base === null) return setCameraId(next.parts[0].camera.id);
+    // Stay on the same moment: each camera started recording at a different time.
+    const at = wallAtVideo(camera, base, v.currentTime);
+    const part = partAt(next, at);
+    pendingSeek.current = { seconds: videoSecondsAt(part.camera, part.base, at), play: !v.paused };
+    setCameraId(part.camera.id);
+  }
+
+  /** At the end of a file, carry on with the angle's next file. */
+  function onEnded() {
+    if (!angle) return;
+    const next = nextPart(angle, camera.id);
+    if (next) goToPart(next, next.startAt, true);
   }
 
   function onLoaded() {
@@ -272,7 +304,8 @@ export default function FilmReview(props: Props) {
     const v = videoRef.current;
     if (!v) return;
     setTime(v.currentTime);
-    if (!wholeGame && loop && selected && base !== null) {
+    // Only while the play is on this file (it may be on the angle's next one).
+    if (!wholeGame && loop && selected && angle && partFor(angle, selected.startAt, selected.endAt)?.camera.id === camera.id) {
       const end = toVideo(selected.endAt);
       if (v.currentTime >= end) v.currentTime = Math.max(0, toVideo(selected.startAt));
     }
@@ -294,7 +327,14 @@ export default function FilmReview(props: Props) {
   // ----- Sync (Admin/Coach) -----
   const [syncOpen, setSyncOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
-  const hourShift = base === null ? null : suggestHourShift(camera, base, playItems.map((p) => p.loggedAt));
+  // Across the whole angle: one file alone holds only some of the plays.
+  const hourShift = !angle
+    ? null
+    : suggestHourShift(
+        { recorded_start_at: null, duration_ms: angle.endAt - angle.startAt, nudge_ms: camera.nudge_ms },
+        angle.startAt + camera.nudge_ms,
+        playItems.map((p) => p.loggedAt),
+      );
 
   async function saveNudge(nudgeMs: number) {
     setBusy("sync");
@@ -305,7 +345,8 @@ export default function FilmReview(props: Props) {
         method: "PATCH",
         body: JSON.stringify({ nudgeMs }),
       });
-      setCameras((cs) => cs.map((c) => (c.id === camera.id ? { ...c, nudge_ms: res.nudgeMs } : c)));
+      // The server syncs all of this camera's files together.
+      setCameras((cs) => cs.map((c) => (c.name.trim() === angleName ? { ...c, nudge_ms: res.nudgeMs } : c)));
       // Keep the picture where it is; only the plays move.
       if (v) setTime(v.currentTime);
     } catch (err) {
@@ -341,7 +382,7 @@ export default function FilmReview(props: Props) {
     if (saveError) return setMessage(saveError.message);
     setGameState(next);
     setSelectedKey(`p${entryId}`);
-    setMessage(`Snap for ${label} set at ${clock(time)}.`);
+    setMessage(`Snap for ${label} set at ${clock(angleTime)}.`);
   }
 
   // ----- Adjusting a play (Admin/Coach) -----
@@ -454,7 +495,8 @@ export default function FilmReview(props: Props) {
       const res = await api<{ export: FilmExport }>("/api/film/exports", {
         method: "POST",
         body: JSON.stringify({
-          cameraId: camera.id,
+          // The file that recorded the play.
+          cameraId: (angle && partFor(angle, item.startAt, item.endAt)?.camera.id) ?? camera.id,
           overlay: withBug,
           position: bugPosition,
           ...(item.kind === "play" ? { playId: item.id } : { clipId: item.id }),
@@ -472,12 +514,13 @@ export default function FilmReview(props: Props) {
 
   // The selected play or clip's cut on this camera with these scoreboard
   // settings, if anyone has made it (or is making it).
-  const selectedCut = selected && base !== null ? cutRange(camera, base, selected.startAt, selected.endAt) : null;
-  const selectedExport = !selectedCut
+  const selectedPart = selected && angle ? partFor(angle, selected.startAt, selected.endAt) : null;
+  const selectedCut = selected && selectedPart ? cutRange(selectedPart.camera, selectedPart.base, selected.startAt, selected.endAt) : null;
+  const selectedExport = !selectedCut || !selectedPart
     ? null
     : (exports.find(
         (e) =>
-          e.camera_id === camera.id &&
+          e.camera_id === selectedPart.camera.id &&
           e.start_ms === selectedCut.startMs &&
           e.end_ms === selectedCut.endMs &&
           e.overlay === withBug &&
@@ -515,6 +558,7 @@ export default function FilmReview(props: Props) {
               className="block aspect-video w-full bg-black"
               onLoadedMetadata={onLoaded}
               onTimeUpdate={onTimeUpdate}
+              onEnded={onEnded}
               onSeeked={() => videoRef.current && setTime(videoRef.current.currentTime)}
             />
             {showBug && bug && (
@@ -525,49 +569,50 @@ export default function FilmReview(props: Props) {
           </div>
 
           {/* Play markers along the whole game; hover or drag to see the time, tap to jump */}
-          {base !== null && durationS > 0 && (
+          {angle && durationS > 0 && (
             <Scrubber
               durationS={durationS}
-              time={time}
+              time={angleTime}
               markers={playItems.flatMap((p) => {
-                const s = toVideo(p.loggedAt);
+                const s = toAngle(p.loggedAt);
                 return s < 0 || s > durationS ? [] : [{ item: p, seconds: s }];
               })}
               selectedKey={selectedKey}
-              describeAt={(s) => {
-                if (base === null) return null;
-                return scorebugAt(timeline, wallAtVideo(camera, base, s)).periodLabel;
-              }}
+              describeAt={(s) => scorebugAt(timeline, angle.startAt + s * 1000).periodLabel}
               onSelect={(p) => select(p)}
               onSeek={(s) => {
                 const v = videoRef.current;
+                const at = angle.startAt + s * 1000;
                 // Looping a play would snap straight back; scrubbing out of it means look around.
-                if (loop && !wholeGame && selected && base !== null) {
-                  if (s < toVideo(selected.startAt) || s > toVideo(selected.endAt)) setLoop(false);
+                if (loop && !wholeGame && selected) {
+                  if (at < selected.startAt || at > selected.endAt) setLoop(false);
                 }
-                seekTo(s, v ? !v.paused : false);
+                goToWall(at, v ? !v.paused : false);
               }}
             />
           )}
 
           {/* Cameras */}
           <div className="flex gap-2 overflow-x-auto pb-1">
-            {cameras.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => switchCamera(c.id)}
-                className={`flex shrink-0 items-center gap-2 rounded-lg border px-2.5 py-1 text-sm sm:px-2 sm:py-1.5 ${
-                  c.id === camera.id ? "border-blue-400 bg-blue-950" : "border-gray-700 bg-gray-900 hover:border-gray-500"
-                }`}
-              >
-                {c.thumbUrl && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={c.thumbUrl} alt="" className="hidden h-8 w-14 rounded object-cover sm:block" />
-                )}
-                {c.name}
-              </button>
-            ))}
+            {angles.map((a) => {
+              const thumb = a.parts.find((p) => p.camera.thumbUrl)?.camera.thumbUrl;
+              return (
+                <button
+                  key={a.name}
+                  type="button"
+                  onClick={() => switchAngle(a.name)}
+                  className={`flex shrink-0 items-center gap-2 rounded-lg border px-2.5 py-1 text-sm sm:px-2 sm:py-1.5 ${
+                    a.name === angleName ? "border-blue-400 bg-blue-950" : "border-gray-700 bg-gray-900 hover:border-gray-500"
+                  }`}
+                >
+                  {thumb && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={thumb} alt="" className="hidden h-8 w-14 rounded object-cover sm:block" />
+                  )}
+                  {a.name}
+                </button>
+              );
+            })}
           </div>
 
           {/* Skip back / ahead */}
@@ -663,7 +708,7 @@ export default function FilmReview(props: Props) {
             Full screen
           </button>
           <span className="ml-auto tabular-nums text-gray-400">
-            {clock(time)} / {clock(durationS)}
+            {clock(angleTime)} / {clock(durationS)}
           </span>
         </div>
 
@@ -715,7 +760,7 @@ export default function FilmReview(props: Props) {
                   className="rounded bg-blue-600 px-3 py-1.5 font-medium hover:bg-blue-500 disabled:opacity-50"
                   title={selectedExport ? "Already cut: saves right away" : "Cuts this clip, then saves it"}
                 >
-                  {busy === "download" ? "Starting…" : `Download from ${camera.name}`}
+                  {busy === "download" ? "Starting…" : `Download from ${angleName}`}
                   {selectedExport && busy !== "download" && (
                     <span className="ml-1.5 text-xs font-normal text-blue-100">
                       · ready{selectedExport.size_bytes ? `, ${formatBytes(selectedExport.size_bytes)}` : ""}
@@ -782,14 +827,14 @@ export default function FilmReview(props: Props) {
                     onClick={() => wall !== null && setClipStart(wall)}
                     className="rounded bg-gray-800 px-3 py-1.5 hover:bg-gray-700"
                   >
-                    Mark start{clipStart !== null ? ` (${clock(toVideo(clipStart))})` : ""}
+                    Mark start{clipStart !== null ? ` (${clock(toAngle(clipStart))})` : ""}
                   </button>
                   <button
                     type="button"
                     onClick={() => wall !== null && setClipEnd(wall)}
                     className="rounded bg-gray-800 px-3 py-1.5 hover:bg-gray-700"
                   >
-                    Mark end{clipEnd !== null ? ` (${clock(toVideo(clipEnd))})` : ""}
+                    Mark end{clipEnd !== null ? ` (${clock(toAngle(clipEnd))})` : ""}
                   </button>
                   <input
                     value={clipTitle}
@@ -825,7 +870,7 @@ export default function FilmReview(props: Props) {
               <div className="mt-3 space-y-4">
                 <div className="space-y-2">
                   <p className="text-gray-300">
-                    <strong>{camera.name}</strong>:{" "}
+                    <strong>{angleName}</strong>:{" "}
                     {camera.recorded_start_at
                       ? `clock from the video file, adjusted ${signedSeconds(camera.nudge_ms)}.`
                       : `the video file had no start time, so it needs a manual sync (now ${signedSeconds(camera.nudge_ms)}).`}
@@ -952,7 +997,7 @@ export default function FilmReview(props: Props) {
             </li>
           )}
           {visible.map((item) => {
-            const recorded = base !== null && onCamera(camera, base, item.startAt, item.endAt);
+            const recorded = angle !== null && partFor(angle, item.startAt, item.endAt) !== null;
             return (
               <li key={item.key}>
                 <button
@@ -985,7 +1030,7 @@ export default function FilmReview(props: Props) {
                     </span>
                   </div>
                   {item.kind === "play" && <div className="mt-0.5 text-xs text-gray-400">{describe(item)}</div>}
-                  {!recorded && <div className="mt-0.5 text-xs text-gray-500">Not on {camera.name}</div>}
+                  {!recorded && <div className="mt-0.5 text-xs text-gray-500">Not on {angleName}</div>}
                 </button>
               </li>
             );
@@ -1018,7 +1063,7 @@ export default function FilmReview(props: Props) {
                     onClick={() => setSnapHere(entry.id, label)}
                     className="shrink-0 rounded bg-emerald-700 px-3 py-1.5 font-semibold hover:bg-emerald-600 disabled:opacity-50"
                   >
-                    Snap at {clock(time)}
+                    Snap at {clock(angleTime)}
                   </button>
                 </li>
               ))}

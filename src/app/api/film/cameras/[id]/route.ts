@@ -16,16 +16,20 @@ async function loadForManage(id: string) {
 /** Two days either way covers any camera clock or time zone mix-up. */
 const MAX_NUDGE_MS = 2 * 86_400_000;
 
-/** PATCH { name } → rename a camera; PATCH { nudgeMs } → save its sync. Staff only. */
+/**
+ * PATCH { name } → rename a camera file (a file named like another camera
+ * joins that angle); PATCH { nudgeMs } → save the sync for all of the
+ * camera's files. Staff only.
+ */
 export async function PATCH(request: Request, ctx: RouteContext<"/api/film/cameras/[id]">) {
   try {
     const { id } = await ctx.params;
-    const { access } = await loadForManage(id);
+    const { camera, access } = await loadForManage(id);
     const body = (await request.json().catch(() => ({}))) as { name?: string; nudgeMs?: number };
     if (body.nudgeMs !== undefined) {
       const nudge = Math.round(Number(body.nudgeMs));
       if (!Number.isFinite(nudge) || Math.abs(nudge) > MAX_NUDGE_MS) throw new FilmError("That sync is too far off.");
-      await setFilmCameraNudge(access.supabase, id, nudge);
+      await setFilmCameraNudge(access.supabase, camera, nudge);
       return Response.json({ ok: true, nudgeMs: nudge });
     }
     const name = String(body.name ?? "").trim().slice(0, 60);

@@ -124,6 +124,54 @@ export function filesToImport(files, importedIds, cameraCount, maxCameras, now =
     .slice(0, room);
 }
 
+// ---------- Camera angles ----------
+// A camera splits a long recording across files (Cam1-REC_0001.MP4,
+// Cam1-REC_0002.MP4, …). Files from the same camera get the same name, and
+// the app plays them as one angle. Same rules as src/lib/film/angles.ts.
+
+export const MAX_ANGLES = 8;
+export const MAX_CAMERA_FILES = 40;
+
+/** The camera number in a file name: "Cam1-REC_0002.MP4" → 1, "camera_3.mov" → 3. */
+export function cameraNumberFromFile(fileName) {
+  const m = /(?:^|[^a-z])cam(?:era)?[\s_.-]*0*(\d{1,2})(?!\d)/i.exec(String(fileName ?? ""));
+  if (!m) return null;
+  const n = Number(m[1]);
+  return n >= 1 && n <= 99 ? n : null;
+}
+
+/**
+ * Names new files by camera: "Camera N" for CamN files, otherwise the next
+ * unused "Camera N". Skips files that would go past the angle or file limits.
+ * `existing` is the game's camera rows ({ name }).
+ */
+export function planCameraImports(files, existing, now = Date.now()) {
+  const imported = new Set(existing.map((c) => c.drive_file_id).filter(Boolean));
+  const picks = filesToImport(files, imported, existing.length, MAX_CAMERA_FILES, now);
+  const angles = new Set(existing.map((c) => String(c.name).trim()));
+  const taken = new Set([...angles].map((n) => /^Camera (\d+)$/.exec(n)?.[1]).filter(Boolean).map(Number));
+  for (const f of picks) {
+    const n = cameraNumberFromFile(f.name);
+    if (n !== null) taken.add(n);
+  }
+  const out = [];
+  for (const f of picks) {
+    let n = cameraNumberFromFile(f.name);
+    if (n === null) {
+      n = 1;
+      while (taken.has(n)) n++;
+      taken.add(n);
+    }
+    const name = `Camera ${n}`;
+    if (!angles.has(name)) {
+      if (angles.size >= MAX_ANGLES) continue;
+      angles.add(name);
+    }
+    out.push({ file: f, name, position: n - 1 });
+  }
+  return out;
+}
+
 // ---------- Film inbox: game folder names ----------
 
 /** Lowercase letters and digits only, for loose name matching. */
