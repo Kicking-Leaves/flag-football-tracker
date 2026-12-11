@@ -162,7 +162,7 @@ export default function PenaltyEntry({
                   Before the snap
                 </button>
                 <button type="button" onClick={() => setWhen("after_play")} className={choice(when === "after_play", "bg-gray-800")}>
-                  After the play
+                  End of or After the play
                 </button>
               </div>
             </div>
