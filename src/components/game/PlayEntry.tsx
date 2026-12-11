@@ -185,6 +185,8 @@ export default function PlayEntry({ state, roster, onSubmit, initial, submitLabe
         if (next.fumble === "lost") next.fumble = null;
       }
       if (patch.touchdown || patch.interception) next.safety = false;
+      // A fumble ends the play where the ball hits the ground, not with a flag pull.
+      if (patch.fumble && !isOffense) next.flagPull = false;
       if (patch.fumble === "lost") {
         next.touchdown = false;
         next.safety = false;
