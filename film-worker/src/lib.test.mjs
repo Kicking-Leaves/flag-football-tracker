@@ -173,6 +173,44 @@ describe("inbox folder names", () => {
     expect(opponentMatches("monroe", "Mountlake Terrace")).toBe(false);
   });
 
+  it("matches opponents fuzzily: abbreviations, punctuation, levels and small typos", () => {
+    // The 12-10-26 folders that didn't match.
+    expect(opponentMatches("Mount-Si", "Mt. Si")).toBe(true);
+    expect(opponentMatches("Mount-Si-JV", "Mt Si JV")).toBe(true);
+    expect(opponentMatches("Mt-Si", "Mt Si JV")).toBe(true);
+    expect(opponentMatches("St Thomas", "Saint Thomas Academy")).toBe(true);
+    expect(opponentMatches("North-Creek", "North Creek")).toBe(true);
+    expect(opponentMatches("Bothel", "Bothell")).toBe(true);
+    expect(opponentMatches("Inglemore", "Inglemoor")).toBe(true);
+    expect(opponentMatches("Lake-Stevns", "Lake Stevens")).toBe(true);
+    expect(opponentMatches("Snohomish", "Snohomish C-Team")).toBe(true);
+    // Short names must match exactly; different schools stay apart.
+    expect(opponentMatches("Mt Si", "Mt Ai")).toBe(false);
+    expect(opponentMatches("Eastlake", "Eastside")).toBe(false);
+    expect(opponentMatches("Redmond", "Monroe")).toBe(false);
+    expect(opponentMatches("Mountlake", "Mt Lake")).toBe(false);
+  });
+
+  it("prefers an exact opponent over a near one the same day", () => {
+    const sameDay = [
+      { id: "a", game_date: "2026-12-02T18:00:00Z", opponent_name: "Lakeside", created_at: "2026-12-02T17:00:00Z" },
+      { id: "b", game_date: "2026-12-02T20:00:00Z", opponent_name: "Lakeside", created_at: "2026-12-02T19:00:00Z" },
+      { id: "c", game_date: "2026-12-02T21:00:00Z", opponent_name: "Lakesidee", created_at: "2026-12-02T20:00:00Z" },
+    ];
+    expect(matchGame({ code: "varsity", date: "2026-12-02", opponent: "lakeside", game: 2 }, sameDay)).toEqual({ gameId: "b" });
+  });
+
+  it("recognizes team folders with a season year", () => {
+    const teams = [
+      { team_id: "v", code: "varsity", name: "Woodinville Varsity" },
+      { team_id: "j", code: "jv", name: "Woodinville JV" },
+    ];
+    expect(teamForFolder("Varsity 2026", teams)?.team_id).toBe("v");
+    expect(teamForFolder("JV 2026", teams)?.team_id).toBe("j");
+    expect(teamForFolder("Woodinville JV 2026", teams)?.team_id).toBe("j");
+    expect(teamForFolder("12-10-2026", teams)).toBeNull();
+  });
+
   it("uses the Pacific calendar date of a game", () => {
     expect(localGameDate("2026-12-03T03:30:00Z")).toBe("2026-12-02"); // 7:30pm Dec 2 in Seattle
   });
