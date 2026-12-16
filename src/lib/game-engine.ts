@@ -411,7 +411,8 @@ export function addPlay(state: GameState, input: PlayData): GameState {
   if (playData.safety) {
     if (playData.possession === "team") g.score.opponent += 2;
     else g.score.team += 2;
-    g.possession = playData.possession;
+    // The team that scored the safety snaps from its own 5 (WIAA 8-4-5).
+    g.possession = flipPossession(playData.possession);
     g.down = 1;
     g.lineOfScrimmage = 5;
     g.yardsToGo = 12;
