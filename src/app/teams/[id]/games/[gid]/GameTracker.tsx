@@ -149,8 +149,15 @@ export default function GameTracker({
 
   // After logging something, jump back to the scoreboard so the scorer sees
   // the new down and is ready for the next play.
+  // The form resets after a submit and changes height, and Safari holds the
+  // focused button in place when that happens, cancelling a scroll already
+  // under way. So let go of the button and jump (not animate, which iOS can
+  // still interrupt) once the reset has drawn.
   function backToTop() {
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "instant" })),
+    );
   }
 
   // Who could try a WIAA onside play now (the team that just scored, if behind or tied).
