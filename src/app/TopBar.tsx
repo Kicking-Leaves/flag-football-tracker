@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import NavBarView, { type MenuTeam } from "./NavBarView";
 import { getMyTeamRoles, getTeams } from "@/lib/db";
@@ -21,6 +21,7 @@ import { playerLabel, seasonDisplayName, type Season } from "@/lib/types";
  */
 export default function TopBar() {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const [user, setUser] = useState<{ id: string; email: string } | null>(null);
@@ -73,7 +74,7 @@ export default function TopBar() {
   }, [supabase, userId, pathname]);
 
   // Names for the path line: this page's season, game and player.
-  const route = useMemo(() => parseRoute(pathname), [pathname]);
+  const route = useMemo(() => parseRoute(pathname, searchParams), [pathname, searchParams]);
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;

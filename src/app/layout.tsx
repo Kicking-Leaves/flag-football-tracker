@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import TopBar from "./TopBar";
@@ -33,7 +34,10 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col">
         <ActivityTracker />
         <PressFeedback />
-        <TopBar />
+        {/* The bar reads the query string (a roster's ?season=), so it renders in the browser. */}
+        <Suspense fallback={null}>
+          <TopBar />
+        </Suspense>
         {children}
       </body>
     </html>

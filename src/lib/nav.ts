@@ -21,20 +21,25 @@ export interface Route {
     | GameSection;
 }
 
-export function parseRoute(pathname: string): Route {
+/**
+ * `search` is the page's query string: the roster and the new-game form take
+ * their season from `?season=` rather than the path.
+ */
+export function parseRoute(pathname: string, search?: URLSearchParams | null): Route {
+  const querySeason = search?.get("season") || undefined;
   const parts = pathname.replace(/\/+$/, "").split("/").filter(Boolean);
   if (parts[0] !== "teams" || !parts[1] || parts[1] === "new") return {};
   const teamId = parts[1];
   const [a, b, c, d] = parts.slice(2);
   if (!a) return { teamId, section: "team" };
   if (a === "members" && !b) return { teamId, section: "members" };
-  if (a === "roster" && !b) return { teamId, section: "roster" };
+  if (a === "roster" && !b) return { teamId, seasonId: querySeason, section: "roster" };
   if (a === "players" && b && !c) return { teamId, playerId: b, section: "player" };
   if (a === "seasons" && b) {
     if (!c) return { teamId, seasonId: b, section: "season" };
     if (c === "stats" && !d) return { teamId, seasonId: b, section: "season-stats" };
   }
-  if (a === "games" && b === "new" && !c) return { teamId, section: "new-game" };
+  if (a === "games" && b === "new" && !c) return { teamId, seasonId: querySeason, section: "new-game" };
   if (a === "games" && b) {
     if (!c) return { teamId, gameId: b, section: "live" };
     if (c === "film" && d === "watch") return { teamId, gameId: b, section: "watch" };

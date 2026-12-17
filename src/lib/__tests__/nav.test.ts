@@ -15,6 +15,20 @@ describe("parseRoute", () => {
     expect(parseRoute("/teams/t/games/g/plays/")).toEqual({ teamId: "t", gameId: "g", section: "plays" });
   });
 
+  it("takes the roster's and new game's season from ?season=", () => {
+    const q = new URLSearchParams("season=s");
+    expect(parseRoute("/teams/t/roster", q)).toEqual({ teamId: "t", seasonId: "s", section: "roster" });
+    expect(parseRoute("/teams/t/games/new", q)).toEqual({ teamId: "t", seasonId: "s", section: "new-game" });
+    expect(parseRoute("/teams/t/members", q)).toEqual({ teamId: "t", section: "members" });
+    expect(
+      crumbsFor(parseRoute("/teams/t/roster", q), { team: "JV", season: { id: "s", name: "Winter 2026" } }),
+    ).toEqual([
+      { label: "JV", href: "/teams/t" },
+      { label: "Winter 2026", href: "/teams/t/seasons/s" },
+      { label: "Roster" },
+    ]);
+  });
+
   it("ignores pages outside teams", () => {
     expect(parseRoute("/")).toEqual({});
     expect(parseRoute("/teams/new")).toEqual({});
