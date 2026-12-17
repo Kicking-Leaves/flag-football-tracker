@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addPlay, endHalf, markGameCompleted, rebuildGame } from "../game-engine";
-import { playerPlays, rolesOnPlay } from "../player-plays";
+import { playResults, playerPlays, rolesOnPlay } from "../player-plays";
 import type { Play } from "../types";
 import { makeGameState } from "./helpers";
 
@@ -56,5 +56,21 @@ describe("plays a player was in", () => {
     expect(after.playerStats.qb.offense.completions).toBe(1);
     expect(playerPlays(after, "wr")).toEqual([]);
     expect(playerPlays(after, "te").map((p) => p.roles)).toEqual([["Caught it"]]);
+  });
+
+  it("tags what happened, from the player's side, for the result filters", () => {
+    const td = { ...base, playType: "pass", passer: "qb", receiver: "wr", complete: true, yards: 25, touchdown: true, firstDown: true } as Play;
+    expect(playResults(td, "wr")).toEqual(["td", "first-down", "big", "catch"]);
+    expect(playResults(td, "qb")).toEqual(["td", "first-down", "big"]);
+    expect(playResults({ ...base, playType: "pass", passer: "qb", receiver: "wr" }, "wr")).toEqual(["incomplete"]);
+    const pick = { ...base, playType: "pass", passer: "qb", defender: "cb", interception: true, interceptionReturnTD: true } as Play;
+    expect(playResults(pick, "cb")).toEqual(["td", "int"]);
+    expect(playResults(pick, "qb")).toEqual(["int"]);
+    const tfl = { ...base, playType: "run", rusher: "rb", defender: "lb", defender2: "s", flagPull: true, yards: -3 } as Play;
+    expect(playResults(tfl, "s")).toEqual(["tfl", "flag-pull"]);
+    expect(playResults(tfl, "rb")).toEqual([]);
+    expect(playResults({ ...base, playType: "pass", passer: "qb", defender: "de", sack: true, yards: -4 } as Play, "de")).toEqual(["sack"]);
+    expect(playResults({ ...base, playType: "pass", passer: "qb", receiver: "wr", defender: "cb", passDeflection: true }, "cb")).toEqual(["pd"]);
+    expect(playResults({ ...base, playType: "run", rusher: "rb", fumble: "lost", yards: 2 }, "rb")).toEqual(["fumble"]);
   });
 });

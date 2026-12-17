@@ -18,6 +18,50 @@ export interface PlayerPlay {
   /** The play was logged with a time, so it can be found on film. */
   timed: boolean;
   touchdown: boolean;
+  /** What happened, from this player's side, for the result filters. */
+  results: PlayResult[];
+}
+
+/** Result filters on the player page, in the order they're shown. */
+export const PLAY_RESULTS = [
+  { key: "td", label: "TD" },
+  { key: "first-down", label: "1st down" },
+  { key: "big", label: "20+ yds" },
+  { key: "catch", label: "Catch" },
+  { key: "incomplete", label: "Incomplete" },
+  { key: "int", label: "INT" },
+  { key: "sack", label: "Sack" },
+  { key: "tfl", label: "TFL" },
+  { key: "flag-pull", label: "Flag pull" },
+  { key: "pd", label: "PD" },
+  { key: "fumble", label: "Fumble" },
+] as const;
+
+export type PlayResult = (typeof PLAY_RESULTS)[number]["key"];
+
+/** What happened on `e`, as it concerns `playerId` (who was in the play). */
+export function playResults(e: Play, playerId: string): PlayResult[] {
+  const out: PlayResult[] = [];
+  const onOffense = e.passer === playerId || e.receiver === playerId || e.rusher === playerId;
+  const onDefense = e.defender === playerId || e.defender2 === playerId;
+  const noPlay = isNoPlay(e);
+  const isPass = e.playType === "pass";
+  const sack = Boolean(e.sack) || e.playType === "coverage_sack";
+  // Touchdowns this player's side scored, not ones given up.
+  if ((onOffense && e.touchdown && !noPlay) || (onDefense && (e.interceptionReturnTD || e.fumbleReturnTD))) out.push("td");
+  if (onOffense && e.firstDown && !noPlay) out.push("first-down");
+  if (onOffense && !noPlay && !sack && (e.playType === "run" || (isPass && e.complete)) && e.yards >= 20) out.push("big");
+  if (e.receiver === playerId && isPass && e.complete && !sack && !noPlay) out.push("catch");
+  if ((e.passer === playerId || e.receiver === playerId) && isPass && !e.complete && !sack && !e.interception) {
+    out.push("incomplete");
+  }
+  if (e.interception && (e.passer === playerId || onDefense)) out.push("int");
+  if (sack && (e.passer === playerId || onDefense)) out.push("sack");
+  if (onDefense && e.flagPull && e.yards < 0 && !sack) out.push("tfl");
+  if (onDefense && e.flagPull) out.push("flag-pull");
+  if (onDefense && e.passDeflection) out.push("pd");
+  if (onOffense && e.fumble) out.push("fumble");
+  return out;
 }
 
 function yardsText(e: Play): string {
@@ -61,6 +105,7 @@ export function playerPlays(state: GameState | null | undefined, playerId: strin
       roles,
       timed: Boolean(e.recordedAt),
       touchdown: Boolean(e.touchdown || e.interceptionReturnTD || e.fumbleReturnTD),
+      results: playResults(e, playerId),
     });
   }
   return out;

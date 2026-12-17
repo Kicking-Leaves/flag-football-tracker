@@ -14,6 +14,7 @@ import {
   type RosterEntryWithTeam,
 } from "@/lib/db";
 import { playerPlays } from "@/lib/player-plays";
+import PlayerPlays from "./PlayerPlays";
 import type { Game, PlayerStats, Season } from "@/lib/types";
 import { GAME_TYPE_LABELS, countsForSeason } from "@/lib/types";
 import { makeEmptyPlayerStats } from "@/lib/game-engine";
@@ -504,63 +505,21 @@ export default async function PlayerStatsPage({
           {playsByGame.length === 0 ? (
             <p className="text-sm text-gray-500">No plays logged yet.</p>
           ) : (
-            <div className="space-y-3">
-              {playsByGame.map(({ game, plays, film }, i) => (
-                <details key={game.id} open={i === 0} className="rounded-xl border border-gray-100 bg-gray-50">
-                  <summary className="flex cursor-pointer items-center justify-between gap-3 p-4">
-                    <span className="min-w-0">
-                      <span className="block text-xs text-gray-500">
-                        {new Date(game.game_date).toLocaleDateString()}
-                        {game.game_type && game.game_type !== "regular" ? ` · ${GAME_TYPE_LABELS[game.game_type]}` : ""}
-                      </span>
-                      <span className="block font-bold text-gray-800">vs {game.opponent_name}</span>
-                    </span>
-                    <span className="shrink-0 text-sm text-gray-600">
-                      {plays.length} {plays.length === 1 ? "play" : "plays"}
-                    </span>
-                  </summary>
-                  <div className="border-t border-gray-100 px-4 pb-4 pt-2">
-                    <div className="mb-2 flex flex-wrap gap-2 text-sm">
-                      <Link
-                        href={`/teams/${teamId}/games/${game.id}/stats`}
-                        className="rounded-lg bg-white px-3 py-1.5 font-semibold text-blue-700 shadow-sm"
-                      >
-                        Game stats
-                      </Link>
-                      {film && (
-                        <Link
-                          href={`/teams/${teamId}/games/${game.id}/film/watch?player=${player.id}`}
-                          className="rounded-lg bg-gray-900 px-3 py-1.5 font-semibold text-white"
-                        >
-                          ▶ All {plays.length} on film
-                        </Link>
-                      )}
-                    </div>
-                    <ol className="space-y-1.5">
-                      {plays.map((p) => (
-                        <li key={p.id} className="flex items-center gap-3 rounded-lg bg-white p-3 shadow-sm">
-                          <div className="min-w-0 flex-1">
-                            <p className="text-xs text-gray-500">{p.label}</p>
-                            <p className={`text-sm font-semibold ${p.touchdown ? "text-amber-700" : "text-gray-800"}`}>
-                              {p.roles.join(", ")}
-                            </p>
-                            <p className="text-xs text-gray-600">{p.description}</p>
-                          </div>
-                          {film && p.timed && (
-                            <Link
-                              href={`/teams/${teamId}/games/${game.id}/film/watch?play=${p.id}&player=${player.id}`}
-                              className="shrink-0 rounded-lg bg-gray-900 px-3 py-2 text-sm font-bold text-white"
-                            >
-                              ▶ Watch
-                            </Link>
-                          )}
-                        </li>
-                      ))}
-                    </ol>
-                  </div>
-                </details>
-              ))}
-            </div>
+            <PlayerPlays
+              teamId={teamId}
+              playerId={player.id}
+              groups={playsByGame.map(({ game, plays, film }) => ({
+                game: {
+                  id: game.id,
+                  // Formatted here, like the other pages, so it reads the same in every time zone.
+                  date: new Date(game.game_date).toLocaleDateString(),
+                  kind: game.game_type && game.game_type !== "regular" ? GAME_TYPE_LABELS[game.game_type] : null,
+                  opponent: game.opponent_name,
+                },
+                plays,
+                film,
+              }))}
+            />
           )}
         </section>
       </div>
