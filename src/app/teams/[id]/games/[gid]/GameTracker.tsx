@@ -2,6 +2,9 @@
 
 import OverlayLinkCard from "@/components/overlay/OverlayLinkCard";
 import { useCallback, useMemo, useState } from "react";
+import { useHydrated } from "@/hooks/useHydrated";
+import { useLeaveGuard } from "@/hooks/useLeaveGuard";
+import { readDraft, situationStamp, writeDraft } from "@/lib/draft";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -95,7 +98,25 @@ export default function GameTracker({
   const [showSpot, setShowSpot] = useState(false);
   const [showAddPlayer, setShowAddPlayer] = useState(false);
   // Log Snap: saved with the next play, try or penalty, then cleared.
-  const [snapAt, setSnapAt] = useState<string | null>(null);
+  const [snapState, setSnapState] = useState<string | null | undefined>(undefined);
+  // Kept on the device too, like the half-entered play: until it's set or
+  // cleared here, what was saved for this moment of the game.
+  const hydrated = useHydrated();
+  const snapKey = `rr-snap:${gameId}`;
+  const stamp = situationStamp(state);
+  const savedSnap = hydrated ? readDraft<string>(snapKey, stamp) : null;
+  const snapAt = snapState === undefined ? savedSnap : snapState;
+  function setSnapAt(v: string | null) {
+    setSnapState(v);
+    writeDraft(snapKey, situationStamp(state), v);
+  }
+
+  // Leaving mid-game asks first (recorded plays are already saved).
+  useLeaveGuard(
+    !state.completed && state.plays.length > 0,
+    "Leave the live game? Every recorded play is saved, and a play you're partway through will still be here when you come back.",
+  );
+
   function takeSnap(): { snapAt?: string } {
     const s = snapAt;
     setSnapAt(null);
@@ -408,6 +429,9 @@ export default function GameTracker({
               <PlayEntry
                 state={state}
                 roster={roster}
+                // Again once hydrated, to pick up a half-entered play saved on this device.
+                key={hydrated ? "device" : "server"}
+                draft={hydrated ? { key: `rr-play:${gameId}`, stamp } : undefined}
                 onSubmit={(play) => {
                   game.addPlay({ ...play, ...takeSnap() });
                   backToTop();
