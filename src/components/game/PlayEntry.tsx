@@ -2,7 +2,8 @@
 
 import { playerLabel, comparePlayers } from "@/lib/types";
 import YardStepper from "./YardStepper";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { readDraft, writeDraft } from "@/lib/draft";
 import { reachToConfirm, shortYards, type Reach } from "@/lib/line-to-gain";
 import type {
   FumbleResult,
@@ -28,7 +29,25 @@ interface PlayEntryProps {
   /** Editing a logged play: start from it and ask for interception return details inline. */
   initial?: Play;
   submitLabel?: string;
+  /**
+   * Live scoring: keep the half-entered play on the device under this key,
+   * for the situation `stamp` names, and bring it back after a reload.
+   */
+  draft?: { key: string; stamp: string };
 }
+
+/** What a half-entered play keeps (see the draft prop). */
+type PlayDraft = {
+  playType: PlayType;
+  yards: number;
+  players: Players;
+  split: boolean;
+  flags: Flags;
+  fumbleReturnSpot: number | null;
+  fumbleTD: boolean;
+  lastPasser: string;
+  lastRusher: string;
+};
 
 type PlayType = "pass" | "run" | "punt";
 
@@ -100,33 +119,45 @@ function initialFlags(p: Play | undefined, isOffense: boolean): Flags {
 }
 
 /** Play entry form, for live scoring and for editing a logged play. */
-export default function PlayEntry({ state, roster, onSubmit, initial, submitLabel }: PlayEntryProps) {
+export default function PlayEntry({ state, roster, onSubmit, initial, submitLabel, draft }: PlayEntryProps) {
   const isOffense = state.possession === "team";
   const editing = Boolean(initial);
-  const [playType, setPlayType] = useState<PlayType>(initialPlayType(initial));
+  // A play that was half-entered when the page went away. (The caller only
+  // passes draft once the page has hydrated, since the server can't see it.)
+  const [saved] = useState(() => (!editing && draft ? readDraft<PlayDraft>(draft.key, draft.stamp) : null));
+  const [playType, setPlayType] = useState<PlayType>(saved?.playType ?? initialPlayType(initial));
   // A touchdown whose yards the engine worked out edits as 0 (keep it worked out).
-  const [yards, setYards] = useState(initial?.yardsAuto ? 0 : (initial?.yards ?? 0));
-  const [players, setPlayers] = useState<Players>({
+  const [yards, setYards] = useState(saved?.yards ?? (initial?.yardsAuto ? 0 : (initial?.yards ?? 0)));
+  const [players, setPlayers] = useState<Players>(saved?.players ?? {
     passer: initial?.passer ?? "",
     receiver: initial?.receiver ?? "",
     rusher: initial?.rusher ?? "",
     defender: initial?.defender ?? "",
     defender2: initial?.defender2 ?? "",
   });
-  const [split, setSplit] = useState(Boolean(initial?.defender2));
-  const [flags, setFlags] = useState<Flags>(initialFlags(initial, isOffense));
+  const [split, setSplit] = useState(saved?.split ?? Boolean(initial?.defender2));
+  const [flags, setFlags] = useState<Flags>(saved?.flags ?? initialFlags(initial, isOffense));
   const [returnTD, setReturnTD] = useState(Boolean(initial?.interceptionReturnTD));
   const [returnSpot, setReturnSpot] = useState(initial?.returnSpot ?? 20);
   // Lost fumble returned: where the recovering team takes over, from its own
   // goal line. Null = where the ball came out.
-  const [fumbleReturnSpot, setFumbleReturnSpot] = useState<number | null>(
+  const [fumbleReturnSpot, setFumbleReturnSpot] = useState<number | null>(saved ? saved.fumbleReturnSpot :
     initial?.fumble === "lost" && initial.returnSpot != null ? initial.returnSpot : null,
   );
-  const [fumbleTD, setFumbleTD] = useState(Boolean(initial?.fumble === "lost" && initial.fumbleReturnTD));
+  const [fumbleTD, setFumbleTD] = useState(saved?.fumbleTD ?? Boolean(initial?.fumble === "lost" && initial.fumbleReturnTD));
   /** A gain that reaches the line or the goal exactly, waiting for the scorer to confirm. */
   const [confirmReach, setConfirmReach] = useState<Reach | null>(null);
-  const [lastPasser, setLastPasser] = useState("");
-  const [lastRusher, setLastRusher] = useState("");
+  const [lastPasser, setLastPasser] = useState(saved?.lastPasser ?? "");
+  const [lastRusher, setLastRusher] = useState(saved?.lastRusher ?? "");
+
+  // Live scoring: keep saving the half-entered play as it changes.
+  const draftKey = editing ? undefined : draft?.key;
+  const draftStamp = draft?.stamp ?? "";
+  useEffect(() => {
+    if (!draftKey) return;
+    const d: PlayDraft = { playType, yards, players, split, flags, fumbleReturnSpot, fumbleTD, lastPasser, lastRusher };
+    writeDraft(draftKey, draftStamp, d);
+  }, [draftKey, draftStamp, playType, yards, players, split, flags, fumbleReturnSpot, fumbleTD, lastPasser, lastRusher]);
 
   // Live scoring: when possession flips, reset to that side's defaults.
   const [seenPossession, setSeenPossession] = useState<Possession>(state.possession);
