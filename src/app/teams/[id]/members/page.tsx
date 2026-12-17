@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -54,10 +53,7 @@ export default async function TeamMembersPage({
     <main className="min-h-screen bg-gradient-to-br from-blue-50 via-green-50 to-blue-50">
       <div className="mx-auto max-w-2xl p-6">
         <div className="mb-6 rounded-2xl bg-gradient-to-r from-green-600 to-blue-600 p-6 text-white shadow-2xl">
-          <Link href={`/teams/${teamId}`} className="text-sm text-green-100 underline">
-            ← {team.name}
-          </Link>
-          <h1 className="mt-2 text-3xl font-bold">Members</h1>
+          <h1 className="text-3xl font-bold">Members</h1>
           <p className="mt-1 text-sm text-green-100">
             Invite coaches, stat keepers, players and parents.
           </p>

@@ -12,7 +12,9 @@ import {
   getPlayer,
 } from "@/lib/db";
 import { playerLabel } from "@/lib/types";
-import { ROLE_LABELS } from "@/lib/permissions";
+import { ROLE_LABELS, can } from "@/lib/permissions";
+import { gameHighlights, todayInWashington } from "@/lib/highlights";
+import GameHighlightsRow from "@/components/game/GameHighlightsRow";
 import FollowTeamsCard from "./FollowTeamsCard";
 
 export const dynamic = "force-dynamic";
@@ -44,12 +46,19 @@ export default async function Home() {
     )
   ).filter((x): x is NonNullable<typeof x> => x !== null);
 
+  const today = todayInWashington();
   const teamCards = await Promise.all(
     teams.map(async (t) => {
       const active = await getActiveSeason(supabase, t.id);
       const games = await getGames(supabase, t.id, active?.id ?? null);
       const season = computeSeasonStats(games);
-      return { team: t, activeSeason: active, season, role: roles.get(t.id) ?? null };
+      return {
+        team: t,
+        activeSeason: active,
+        season,
+        role: roles.get(t.id) ?? null,
+        highlights: gameHighlights(games, today),
+      };
     }),
   );
 
@@ -82,7 +91,7 @@ export default async function Home() {
           </div>
         ) : (
           <div className="space-y-4">
-            {teamCards.map(({ team, activeSeason, season, role }) => (
+            {teamCards.map(({ team, activeSeason, season, role, highlights }) => (
               <div key={team.id}>
               <Link
                 href={`/teams/${team.id}`}
@@ -117,6 +126,12 @@ export default async function Home() {
                   </div>
                 </div>
               </Link>
+              <GameHighlightsRow
+                teamId={team.id}
+                highlights={highlights}
+                canScore={can(role, "scoreGame")}
+                className="mt-2 pl-2"
+              />
               {myPlayers.some((m) => m.teamId === team.id) && (
                 <div className="mt-2 flex flex-wrap gap-2 pl-2">
                   {myPlayers
