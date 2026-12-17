@@ -136,3 +136,19 @@ export async function adminUnlinkPlayer(supabase: SupabaseClient, linkId: string
   const { error } = await supabase.rpc("rr_admin_unlink_player", { p_link: linkId });
   if (error) throw error;
 }
+
+/** Email an approved account that it can sign in. Returns whether it went out. */
+export async function sendApprovalEmail(userId: string): Promise<boolean> {
+  const res = await fetch("/api/admin/approval-email", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ userId }),
+  });
+  return res.ok;
+}
+
+/** Approve an account and email them that they're in. */
+export async function approveAccount(supabase: SupabaseClient, userId: string): Promise<{ emailed: boolean }> {
+  await setAccountStatus(supabase, userId, "approved");
+  return { emailed: await sendApprovalEmail(userId).catch(() => false) };
+}
