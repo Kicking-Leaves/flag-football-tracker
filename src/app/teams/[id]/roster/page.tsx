@@ -86,6 +86,7 @@ export default function RosterPage({
   const [players, setPlayers] = useState<Player[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [addError, setAddError] = useState<string | null>(null);
 
   // Add-player form state
   const [addForm, setAddForm] = useState<PlayerFormFields>(emptyForm());
@@ -238,10 +239,10 @@ export default function RosterPage({
     if (!addForm.name.trim()) return;
     const grad = parseGradYear(addForm.graduation_year);
     if (grad === "invalid") {
-      setError("Graduation year must be a 4-digit year.");
+      setAddError("Graduation year must be a 4-digit year.");
       return;
     }
-    setError(null);
+    setAddError(null);
     try {
       await createPlayer(
         supabase,
@@ -259,7 +260,7 @@ export default function RosterPage({
       setAddForm(emptyForm());
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to add player");
+      setAddError(err instanceof Error ? err.message : "Failed to add player");
     }
   }
 
@@ -443,60 +444,11 @@ export default function RosterPage({
           </div>
         )}
 
-        {canEdit && season && (
-          <RosterImport
-            teamId={teamId}
-            seasonId={season.id}
-            seasonName={season.displayName}
-            schoolName={school?.name ?? null}
-            roster={players}
-            athletes={athletes}
-            schoolEntries={schoolEntries}
-            onImported={refresh}
-          />
-        )}
-
-        {canEdit && season && school && (
-          <AddFromSchool
-            teamId={teamId}
-            seasonId={season.id}
-            schoolName={school.name}
-            roster={players}
-            athletes={athletes}
-            schoolEntries={schoolEntries}
-            onAdded={refresh}
-          />
-        )}
-
-        {canEdit && (
-        <form
-          onSubmit={handleAdd}
-          className="mb-4 rounded-2xl bg-white p-5 shadow-xl"
-        >
-          <h2 className="mb-3 text-lg font-bold text-gray-800">Add player</h2>
-          <PlayerFormFieldsBlock
-            values={addForm}
-            onChange={setAddForm}
-            prefix="add"
-          />
-          <button
-            type="submit"
-            disabled={
-              !season ||
-              !addForm.name.trim()
-            }
-            className="mt-3 w-full rounded-xl bg-gradient-to-r from-green-500 to-green-600 py-4 font-bold text-white shadow disabled:opacity-50"
-          >
-            Add Player
-          </button>
-          {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
-        </form>
-        )}
-        {!canEdit && error && (
+        {error && (
           <p className="mb-4 text-sm text-red-600">{error}</p>
         )}
 
-        <div className="rounded-2xl bg-white p-5 shadow-xl">
+        <div className="mb-4 rounded-2xl bg-white p-5 shadow-xl">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-lg font-bold text-gray-800">
               Roster ({players.length})
@@ -629,6 +581,57 @@ export default function RosterPage({
             </ul>
           )}
         </div>
+
+        {/* Adding players: below the roster, since most visits are to look it up. */}
+        {canEdit && season && (
+          <RosterImport
+            teamId={teamId}
+            seasonId={season.id}
+            seasonName={season.displayName}
+            schoolName={school?.name ?? null}
+            roster={players}
+            athletes={athletes}
+            schoolEntries={schoolEntries}
+            onImported={refresh}
+          />
+        )}
+
+        {canEdit && season && school && (
+          <AddFromSchool
+            teamId={teamId}
+            seasonId={season.id}
+            schoolName={school.name}
+            roster={players}
+            athletes={athletes}
+            schoolEntries={schoolEntries}
+            onAdded={refresh}
+          />
+        )}
+
+        {canEdit && (
+        <form
+          onSubmit={handleAdd}
+          className="mb-4 rounded-2xl bg-white p-5 shadow-xl"
+        >
+          <h2 className="mb-3 text-lg font-bold text-gray-800">Add player</h2>
+          <PlayerFormFieldsBlock
+            values={addForm}
+            onChange={setAddForm}
+            prefix="add"
+          />
+          <button
+            type="submit"
+            disabled={
+              !season ||
+              !addForm.name.trim()
+            }
+            className="mt-3 w-full rounded-xl bg-gradient-to-r from-green-500 to-green-600 py-4 font-bold text-white shadow disabled:opacity-50"
+          >
+            Add Player
+          </button>
+          {addError && <p className="mt-2 text-sm text-red-600">{addError}</p>}
+        </form>
+        )}
       </div>
     </main>
   );
