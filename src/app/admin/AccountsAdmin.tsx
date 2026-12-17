@@ -9,6 +9,8 @@ import {
   adminUnlinkPlayer,
   removeFromTeam,
   setAccountStatus,
+  approveAccount,
+  sendApprovalEmail,
   setSiteAdmin,
   setTeamRole,
   type AccountStatus,
@@ -243,13 +245,14 @@ function AccountDetail({
   const [addTeam, setAddTeam] = useState("");
   const [addRole, setAddRole] = useState<TeamRole>("parent");
 
+  /** Runs an action; it can return its own message instead of label. */
   async function run(label: string, fn: () => Promise<unknown>) {
     setBusy(true);
     setError(null);
     setMessage(null);
     try {
-      await fn();
-      setMessage(label);
+      const said = await fn();
+      setMessage(typeof said === "string" ? said : label);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : (err as { message?: string })?.message ?? "Something went wrong.");
@@ -280,6 +283,21 @@ function AccountDetail({
     });
   }
 
+  function approve(label: string) {
+    void run(label, async () => {
+      const { emailed } = await approveAccount(supabase, a.user_id);
+      return emailed ? `${label} Emailed ${a.email} that they're in.` : `${label} The email to ${a.email} didn't go out; try "Send approval email".`;
+    });
+  }
+
+  function resendApproval() {
+    if (!confirm(`Email ${a.email} that their account is approved?`)) return;
+    void run("", async () => {
+      if (!(await sendApprovalEmail(a.user_id))) throw new Error(`The email to ${a.email} didn't go out.`);
+      return `Approval email sent to ${a.email}.`;
+    });
+  }
+
   const available = teams.filter((t) => !a.teams.some((m) => m.team_id === t.id));
 
   return (
@@ -297,7 +315,7 @@ function AccountDetail({
       <div className="flex flex-wrap gap-2">
         {a.status === "pending" && (
           <>
-            <ActionButton tone="green" disabled={busy} onClick={() => run("Approved.", () => setAccountStatus(supabase, a.user_id, "approved"))}>
+            <ActionButton tone="green" disabled={busy} onClick={() => approve("Approved.")}>
               Approve
             </ActionButton>
             <ActionButton tone="gray" disabled={busy} onClick={reject}>
@@ -311,8 +329,13 @@ function AccountDetail({
           </ActionButton>
         )}
         {(a.status === "suspended" || a.status === "rejected") && (
-          <ActionButton tone="green" disabled={busy} onClick={() => run("Account reactivated.", () => setAccountStatus(supabase, a.user_id, "approved"))}>
+          <ActionButton tone="green" disabled={busy} onClick={() => approve(a.status === "rejected" ? "Approved." : "Account reactivated.")}>
             {a.status === "rejected" ? "Approve" : "Reactivate"}
+          </ActionButton>
+        )}
+        {a.status === "approved" && (
+          <ActionButton tone="gray" disabled={busy} onClick={resendApproval}>
+            Send approval email
           </ActionButton>
         )}
         <ActionButton tone="gray" disabled={busy} onClick={sendReset}>
