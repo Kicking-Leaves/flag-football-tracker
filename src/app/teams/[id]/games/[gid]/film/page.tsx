@@ -39,10 +39,7 @@ export default async function GameFilmPage({
     <main className="min-h-screen bg-gradient-to-br from-blue-50 via-green-50 to-blue-50 pb-24">
       <div className="mx-auto max-w-3xl p-6">
         <div className="mb-6 rounded-2xl bg-gradient-to-r from-purple-600 to-blue-600 p-6 text-white shadow-2xl">
-          <Link href={`/teams/${teamId}/games/${gameId}/stats`} className="text-sm text-purple-100 underline">
-            ← Game stats
-          </Link>
-          <h2 className="mt-2 text-3xl font-bold">Film</h2>
+          <h2 className="text-3xl font-bold">Film</h2>
           <p className="text-lg">
             {team.name} vs {game.opponent_name}
           </p>

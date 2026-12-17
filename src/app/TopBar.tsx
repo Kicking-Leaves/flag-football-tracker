@@ -1,38 +1,47 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import FeedbackButton from "@/components/feedback/FeedbackButton";
+import NavBarView, { type MenuTeam } from "./NavBarView";
+import { getMyTeamRoles, getTeams } from "@/lib/db";
+import { can } from "@/lib/permissions";
+import { crumbsFor, gameTabs, parseRoute, type Route } from "@/lib/nav";
+import { playerLabel, seasonDisplayName, type Season } from "@/lib/types";
 
 /**
- * The bar at the top of every signed-in page: who you're signed in as, Site
- * admin (site admins, with what's waiting), Feedback and Sign out.
+ * The bar at the top of every signed-in page: the Menu (your teams and their
+ * pages, Site admin, sign out), the path to this page, Site admin's waiting
+ * count and Feedback; on a game's pages, tabs between them.
  *
  * Hidden on sign-in pages, invite links, the stream overlay, and the live
- * game screen (scorers need the room and shouldn't sign out by accident
+ * game screen (scorers need the room and shouldn't navigate away by accident
  * mid-game).
  */
 export default function TopBar() {
   const pathname = usePathname();
   const router = useRouter();
-  const [email, setEmail] = useState<string | null>(null);
+  const supabase = useMemo(() => createClient(), []);
+  const [user, setUser] = useState<{ id: string; email: string } | null>(null);
   const [admin, setAdmin] = useState<{ pending: number; feedback: number } | null>(null);
+  const [teams, setTeams] = useState<MenuTeam[] | null>(null);
+  const [names, setNames] = useState<Lookups>({ seasons: {}, games: {}, players: {} });
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    const supabase = createClient();
-    void supabase.auth.getSession().then(({ data }) => setEmail(data.session?.user.email ?? null));
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => setEmail(session?.user.email ?? null));
+    const toUser = (u: { id: string; email?: string } | undefined | null) =>
+      u ? { id: u.id, email: u.email ?? "" } : null;
+    void supabase.auth.getSession().then(({ data }) => setUser(toUser(data.session?.user)));
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => setUser(toUser(session?.user)));
     return () => data.subscription.unsubscribe();
-  }, []);
+  }, [supabase]);
 
   // Site admins: what's waiting, refreshed as they move around.
+  const userId = user?.id ?? null;
   useEffect(() => {
-    if (!email) return;
+    if (!userId) return;
     let cancelled = false;
-    const supabase = createClient();
     void (async () => {
       const { data: isAdmin } = await supabase.rpc("rr_is_site_admin");
       if (!isAdmin) {
@@ -48,60 +57,157 @@ export default function TopBar() {
     return () => {
       cancelled = true;
     };
-  }, [email, pathname]);
+  }, [supabase, userId, pathname]);
 
-  if (!email || hiddenOn(pathname)) return null;
+  // Your teams for the menu, refreshed as you move around (a new team or
+  // season shows up on the next page).
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    void loadMenuTeams(supabase, userId).then((t) => {
+      if (!cancelled && t) setTeams(t);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [supabase, userId, pathname]);
+
+  // Names for the path line: this page's season, game and player.
+  const route = useMemo(() => parseRoute(pathname), [pathname]);
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    void loadNames(supabase, route, names).then((found) => {
+      if (!cancelled && found) setNames((n) => mergeLookups(n, found));
+    });
+    return () => {
+      cancelled = true;
+    };
+    // names is only read to skip what's already known.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [supabase, userId, route]);
+
+  if (!user || hiddenOn(pathname)) return null;
 
   async function signOut() {
     setBusy(true);
-    await createClient().auth.signOut();
+    await supabase.auth.signOut();
     router.push("/auth/login");
     router.refresh();
   }
 
-  const layout = layoutFor(pathname);
-  // Film review is a dark page.
-  const dark = /^\/teams\/[^/]+\/games\/[^/]+\/film\/watch\/?$/.test(pathname);
-  const chip = `shrink-0 rounded-md border px-2 py-0.5 font-bold sm:rounded-lg sm:px-3 sm:py-1.5 ${
-    dark
-      ? "border-gray-700 bg-gray-900 text-gray-200 hover:bg-gray-800"
-      : "border-gray-300 bg-white/70 text-gray-700 hover:bg-white"
-  }`;
+  const team = teams?.find((t) => t.id === route.teamId);
+  const game = route.gameId ? names.games[route.gameId] : undefined;
+  const seasonId = route.seasonId ?? game?.seasonId ?? undefined;
+  const crumbs = crumbsFor(route, {
+    team: team?.name,
+    season: seasonId && names.seasons[seasonId] ? { id: seasonId, name: names.seasons[seasonId] } : undefined,
+    game,
+    player: route.playerId ? names.players[route.playerId] : undefined,
+  });
+  // Not on the live screen (no bar there) or film review (the video needs the room).
+  const inGame =
+    route.gameId && route.section && route.section !== "live" && route.section !== "watch" ? route.gameId : null;
+  const tabs =
+    inGame && route.teamId && game
+      ? gameTabs(route.teamId, inGame, {
+          canScore: can(team?.role, "scoreGame"),
+          seesHistory: team?.role === "admin" || Boolean(admin),
+          completed: game.status === "completed",
+        })
+      : [];
   return (
-    // Lined up with the page's content column (pages differ in width and padding).
-    // Sits on the body's background, the same one the pages use (the stream
-    // overlay forces its own background transparent).
-    <div className={`w-full pt-3 sm:pt-4 ${layout.outer} ${dark ? "bg-gray-950" : ""}`}>
-      <div
-        className={`mx-auto flex ${layout.width} ${layout.inner} items-center justify-end gap-2 text-xs sm:gap-3 sm:text-sm ${dark ? "text-gray-400" : "text-gray-500"}`}
-      >
-        <span className="min-w-0 truncate">{email}</span>
-        {admin && (
-          <Link href={admin.pending ? "/admin?status=pending" : "/admin"} className={chip}>
-            Site admin
-            {admin.pending > 0 && (
-              <span className="ml-1 rounded-full bg-amber-500 px-1.5 text-white" title={`${admin.pending} pending`}>
-                {admin.pending}
-              </span>
-            )}
-          </Link>
-        )}
-        <FeedbackButton className={chip} />
-        {admin && admin.feedback > 0 && (
-          <Link
-            href="/admin/feedback"
-            className="shrink-0 rounded-full bg-blue-600 px-2 py-0.5 font-bold text-white sm:px-3 sm:py-1"
-            title={`${admin.feedback} new in the feedback inbox`}
-          >
-            {admin.feedback} new
-          </Link>
-        )}
-        <button type="button" onClick={signOut} disabled={busy} className={`${chip} disabled:opacity-50`}>
-          {busy ? "Signing out…" : "Sign out"}
-        </button>
-      </div>
-    </div>
+    <NavBarView
+      pathname={pathname}
+      dark={route.section === "watch"}
+      currentTeamId={route.teamId}
+      teams={teams ?? []}
+      crumbs={crumbs}
+      tabs={tabs}
+      activeTab={route.section}
+      admin={admin}
+      email={user.email}
+      signingOut={busy}
+      onSignOut={signOut}
+    />
   );
+}
+
+// ---------- Lookups ----------
+
+
+async function loadMenuTeams(supabase: SupabaseClient, userId: string): Promise<MenuTeam[] | null> {
+  try {
+    const [teams, roles] = await Promise.all([getTeams(supabase), getMyTeamRoles(supabase, userId)]);
+    if (teams.length === 0) return [];
+    const { data } = await supabase
+      .from("rr_seasons")
+      .select("id, team_id, year, term")
+      .in("team_id", teams.map((t) => t.id))
+      .eq("is_active", true);
+    const seasons = new Map(
+      ((data ?? []) as { id: string; team_id: string; year: number; term: string }[]).map((s) => [
+        s.team_id,
+        { id: s.id, name: seasonDisplayName(s.year, s.term as Season["term"]) },
+      ]),
+    );
+    return teams
+      .map((t) => ({ id: t.id, name: t.name, role: roles.get(t.id) ?? null, season: seasons.get(t.id) ?? null }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  } catch {
+    return null;
+  }
+}
+
+interface Lookups {
+  seasons: Record<string, string>;
+  games: Record<string, { opponent: string; date: string; seasonId: string | null; status: string }>;
+  players: Record<string, string>;
+}
+
+function mergeLookups(a: Lookups, b: Partial<Lookups>): Lookups {
+  return {
+    seasons: { ...a.seasons, ...b.seasons },
+    games: { ...a.games, ...b.games },
+    players: { ...a.players, ...b.players },
+  };
+}
+
+/** Looks up the names this page's path line needs that aren't known yet. */
+async function loadNames(supabase: SupabaseClient, route: Route, known: Lookups): Promise<Partial<Lookups> | null> {
+  const found: Partial<Lookups> = {};
+  try {
+    let seasonId = route.seasonId;
+    if (route.gameId) {
+      const { data } = await supabase
+        .from("rr_games")
+        .select("opponent_name, game_date, season_id, status")
+        .eq("id", route.gameId)
+        .maybeSingle();
+      if (data) {
+        found.games = {
+          [route.gameId]: {
+            opponent: data.opponent_name,
+            date: data.game_date,
+            seasonId: data.season_id,
+            status: data.status,
+          },
+        };
+        seasonId = data.season_id ?? undefined;
+      }
+    }
+    if (seasonId && !known.seasons[seasonId]) {
+      const { data } = await supabase.from("rr_seasons").select("year, term").eq("id", seasonId).maybeSingle();
+      if (data) found.seasons = { [seasonId]: seasonDisplayName(data.year, data.term) };
+    }
+    if (route.playerId && !known.players[route.playerId]) {
+      const { data } = await supabase.from("rr_players").select("name, number").eq("id", route.playerId).maybeSingle();
+      if (data) found.players = { [route.playerId]: playerLabel(data) };
+    }
+  } catch {
+    return null;
+  }
+  return found;
 }
 
 function hiddenOn(pathname: string): boolean {
@@ -109,30 +215,4 @@ function hiddenOn(pathname: string): boolean {
   // The live game screen: /teams/<id>/games/<gid> (its sub-pages keep the bar).
   if (/^\/teams\/[^/]+\/games\/(?!new$)[^/]+\/?$/.test(pathname)) return true;
   return false;
-}
-
-/**
- * Mirrors each page's content box (its max-w-* container and where its
- * padding sits) so the bar's right edge lines up with the cards below.
- */
-function layoutFor(pathname: string): { outer: string; width: string; inner: string } {
-  // Padding on <main>, outside the container.
-  const outside = (width: string) => ({ outer: "px-6", width, inner: "" });
-  // Padding inside the container.
-  const inside = (width: string, inner = "px-6") => ({ outer: "", width, inner });
-
-  if (pathname === "/teams/new") return outside("max-w-md");
-  if (/^\/teams\/[^/]+\/(roster|games\/new)\/?$/.test(pathname)) return outside("max-w-2xl");
-  if (/^\/teams\/[^/]+\/members\/?$/.test(pathname)) return inside("max-w-2xl");
-  if (/^\/teams\/[^/]+\/games\/[^/]+\/film\/watch\/?$/.test(pathname)) return inside("max-w-6xl", "px-3 sm:px-6");
-  if (/^\/teams\/[^/]+\/games\/[^/]+\/plays\/?$/.test(pathname)) return inside("max-w-2xl", "px-4");
-  if (/^\/teams\/[^/]+\/games\/[^/]+\/history\/?$/.test(pathname)) return inside("max-w-3xl", "px-4 sm:px-6");
-  if (/^\/teams\/[^/]+\/games\/[^/]+\/(stats|film)\/?$/.test(pathname)) return inside("max-w-3xl");
-  if (/^\/teams\/[^/]+\/players\/[^/]+\/?$/.test(pathname)) return inside("max-w-3xl");
-  if (/^\/teams\/[^/]+\/seasons\/[^/]+\/stats\/?$/.test(pathname)) return inside("max-w-3xl");
-  if (pathname === "/admin") return inside("max-w-5xl", "px-4 sm:px-6");
-  if (pathname === "/admin/service") return inside("max-w-6xl", "px-4 sm:px-6");
-  if (pathname.startsWith("/admin/")) return inside("max-w-4xl", "px-4 sm:px-6");
-  // Home, team and season pages.
-  return inside("max-w-4xl");
 }

@@ -31,11 +31,7 @@ export default async function GameHistoryPage({
   return (
     <main className="min-h-screen bg-gray-50">
       <div className="mx-auto max-w-3xl p-4 sm:p-6">
-        {game ? (
-          <Link href={`/teams/${teamId}/games/${gameId}/stats`} className="text-sm text-blue-600 underline">
-            ← Game stats
-          </Link>
-        ) : (
+        {!game && (
           <Link href={siteAdmin ? "/admin/audit" : `/teams/${teamId}`} className="text-sm text-blue-600 underline">
             ← Back
           </Link>

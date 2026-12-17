@@ -249,22 +249,13 @@ export default async function PlayerStatsPage({
     .filter((g) => g.plays.length > 0);
   const myLink = myLinks.find((l) => l.player_id === player.id && l.status === "approved") ?? null;
 
-  const rosterBackHref = playerSeason
-    ? `/teams/${teamId}/roster?season=${playerSeason.id}`
-    : `/teams/${teamId}/roster`;
 
   return (
     <main className="min-h-screen bg-gradient-to-br from-blue-50 via-green-50 to-blue-50 pb-12">
       <div className="mx-auto max-w-3xl p-6">
         {/* Header / profile card */}
         <div className="mb-6 rounded-2xl bg-gradient-to-r from-blue-600 to-purple-600 p-6 text-white shadow-2xl">
-          <Link
-            href={rosterBackHref}
-            className="text-sm text-blue-100 underline"
-          >
-            ← Roster
-          </Link>
-          <div className="mt-2 flex items-baseline gap-3">
+          <div className="flex items-baseline gap-3">
             {player.number && (
               <span className="text-4xl font-bold text-yellow-300">
                 #{player.number}

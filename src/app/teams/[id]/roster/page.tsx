@@ -389,13 +389,7 @@ export default function RosterPage({
       <main className="min-h-screen bg-gradient-to-br from-blue-50 via-green-50 to-blue-50 p-6">
         <div className="mx-auto max-w-2xl">
           <div className="mb-6 rounded-2xl bg-gradient-to-r from-blue-600 to-purple-600 p-6 text-white shadow-2xl">
-            <Link
-              href={`/teams/${teamId}`}
-              className="text-sm text-blue-100 underline"
-            >
-              ← Team dashboard
-            </Link>
-            <h1 className="mt-2 text-3xl font-bold">Roster</h1>
+            <h1 className="text-3xl font-bold">Roster</h1>
           </div>
           <div className="rounded-2xl bg-white p-6 shadow">
             <p className="text-gray-700">
@@ -417,13 +411,7 @@ export default function RosterPage({
     <main className="min-h-screen bg-gradient-to-br from-blue-50 via-green-50 to-blue-50 p-6">
       <div className="mx-auto max-w-2xl">
         <div className="mb-6 rounded-2xl bg-gradient-to-r from-blue-600 to-purple-600 p-6 text-white shadow-2xl">
-          <Link
-            href={season ? `/teams/${teamId}/seasons/${season.id}` : `/teams/${teamId}`}
-            className="text-sm text-blue-100 underline"
-          >
-            ← {season?.displayName ?? "Team dashboard"}
-          </Link>
-          <h1 className="mt-2 text-3xl font-bold">
+          <h1 className="text-3xl font-bold">
             {season ? `${season.displayName} Roster` : "Roster"}
           </h1>
           <p className="text-blue-100">

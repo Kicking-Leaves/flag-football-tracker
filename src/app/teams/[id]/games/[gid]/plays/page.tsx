@@ -30,15 +30,11 @@ export default async function PlayByPlayPage({
   if (game.team_id !== teamId) notFound();
   const canScore = can(role, "scoreGame");
   const live = game.status === "in_progress";
-  const backHref = game.season_id ? `/teams/${teamId}/seasons/${game.season_id}` : `/teams/${teamId}`;
 
   return (
     <main className="min-h-screen bg-gradient-to-br from-blue-50 via-green-50 to-blue-50 pb-16">
       <div className="mx-auto max-w-2xl p-4">
-        <Link href={backHref} className="text-sm text-blue-600 underline">
-          ← {game.season_id ? "Season" : team.name}
-        </Link>
-        <div className="mb-4 mt-2 rounded-2xl bg-gradient-to-r from-purple-600 to-blue-600 p-5 text-white shadow-xl">
+        <div className="mb-4 rounded-2xl bg-gradient-to-r from-purple-600 to-blue-600 p-5 text-white shadow-xl">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h1 className="text-2xl font-bold">Play-by-play</h1>
@@ -51,22 +47,6 @@ export default async function PlayByPlayPage({
             </p>
           </div>
           {live && <LiveRefresh className="mt-1 text-purple-100" />}
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Link
-              href={`/teams/${teamId}/games/${gameId}/stats`}
-              className="rounded-xl bg-white px-4 py-2 text-sm font-bold text-purple-700 shadow"
-            >
-              Game stats
-            </Link>
-            {canScore && live && (
-              <Link
-                href={`/teams/${teamId}/games/${gameId}`}
-                className="rounded-xl bg-white/20 px-4 py-2 text-sm font-bold text-white shadow"
-              >
-                Score game
-              </Link>
-            )}
-          </div>
         </div>
         {canScore && game.status === "in_progress" && (
           <p className="mb-4 rounded-xl bg-yellow-50 p-3 text-sm text-yellow-900">

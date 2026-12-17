@@ -81,9 +81,6 @@ export default async function WatchFilmPage({
       <div className="mx-auto max-w-6xl p-3 sm:p-6">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
           <div>
-            <Link href={`/teams/${teamId}/games/${gameId}/film`} className="text-sm text-gray-400 underline">
-              ← Film
-            </Link>
             <h1 className="text-xl font-bold sm:text-2xl">
               {team.name} vs {game.opponent_name}
             </h1>

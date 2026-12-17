@@ -15,6 +15,8 @@ import {
 } from "@/lib/db";
 import { EXHIBITION_TYPES, GAME_TYPE_LABELS, comparePlayers, playerLabel, type GameType, type Season } from "@/lib/types";
 import { ROLE_LABELS, can } from "@/lib/permissions";
+import { gameHighlights, todayInWashington } from "@/lib/highlights";
+import GameHighlightsRow from "@/components/game/GameHighlightsRow";
 import { getTeamFilmInbox } from "@/lib/film/db";
 import FilmInboxCard from "./FilmInboxCard";
 import OverlayLinkCard from "@/components/overlay/OverlayLinkCard";
@@ -106,10 +108,7 @@ export default async function TeamDashboardPage({
     <main className="min-h-screen bg-gradient-to-br from-blue-50 via-green-50 to-blue-50">
       <div className="mx-auto max-w-4xl p-6">
         <div className="mb-6 rounded-2xl bg-gradient-to-r from-green-600 to-blue-600 p-6 text-white shadow-2xl">
-          <Link href="/" className="text-sm text-green-100 underline">
-            ← All teams
-          </Link>
-          <h1 className="mt-2 text-3xl font-bold">{team.name}</h1>
+          <h1 className="text-3xl font-bold">{team.name}</h1>
           <p className="mt-1 text-sm text-green-100">
             {seasons.length} {seasons.length === 1 ? "season" : "seasons"} ·
             Your role: {ROLE_LABELS[role]}
@@ -123,6 +122,13 @@ export default async function TeamDashboardPage({
             </Link>
           )}
         </div>
+
+        <GameHighlightsRow
+          teamId={id}
+          highlights={gameHighlights(allGames, todayInWashington())}
+          canScore={can(role, "scoreGame")}
+          className="mb-6"
+        />
 
         <section className="mb-6">
           <div className="mb-4 flex items-center justify-between">

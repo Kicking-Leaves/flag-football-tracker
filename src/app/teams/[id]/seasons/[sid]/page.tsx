@@ -84,13 +84,7 @@ export default async function SeasonDetailPage({
     <main className="min-h-screen bg-gradient-to-br from-blue-50 via-green-50 to-blue-50">
       <div className="mx-auto max-w-4xl p-6">
         <div className="mb-6 rounded-2xl bg-gradient-to-r from-green-600 to-blue-600 p-6 text-white shadow-2xl">
-          <Link
-            href={`/teams/${teamId}`}
-            className="text-sm text-green-100 underline"
-          >
-            ← {team.name}
-          </Link>
-          <div className="mt-2 flex flex-wrap items-baseline gap-3">
+          <div className="flex flex-wrap items-baseline gap-3">
             <h1 className="text-3xl font-bold">{season.displayName}</h1>
             {season.is_active && (
               <span className="rounded-full bg-yellow-300 px-3 py-1 text-xs font-bold uppercase text-gray-900">
