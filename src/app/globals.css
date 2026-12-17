@@ -22,3 +22,29 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* Press feedback: PressFeedback marks what's being pressed with data-pressed
+   for at least a moment, so a tap always shows it registered. In the base
+   layer so a component's own transition or transform utilities win. */
+@layer base {
+  button,
+  a[href],
+  [role="button"],
+  summary {
+    -webkit-tap-highlight-color: transparent;
+    transition-property: transform, filter;
+    transition-duration: 90ms;
+    transition-timing-function: ease-out;
+  }
+
+  :is(button, a[href], [role="button"], summary, input[type="button"], input[type="submit"])[data-pressed] {
+    transform: scale(0.96);
+    filter: brightness(0.88);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(button, a[href], [role="button"], summary)[data-pressed] {
+    transform: none;
+  }
+}
