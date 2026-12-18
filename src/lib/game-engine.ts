@@ -812,6 +812,16 @@ export function endHalf(state: GameState, nextPossession: Possession): GameState
   return g;
 }
 
+/** Who had the ball at the start of the game (older games: the first snap's offense). */
+export function openingPossession(state: GameState): Possession {
+  return state.firstPossession ?? state.plays.find((e) => !isMarker(e) && e.possession)?.possession ?? state.possession;
+}
+
+/** Who gets the ball to start the 2nd half by default: whoever didn't start the game with it. */
+export function secondHalfReceiver(state: GameState): Possession {
+  return openingPossession(state) === "team" ? "opponent" : "team";
+}
+
 /** Triggered when a tied game ends regulation. */
 export function startOvertime(state: GameState, firstOffense: Possession): GameState {
   const g = clone(state);
@@ -1273,10 +1283,7 @@ export function rebuildGame(
   entries: Play[] = state.plays,
   { keepStatus = true }: { keepStatus?: boolean } = {},
 ): GameState {
-  const first =
-    state.firstPossession ??
-    state.plays.find((e) => !isMarker(e) && e.possession)?.possession ??
-    state.possession;
+  const first = openingPossession(state);
   let g = makeInitialGameState(state.roster ?? [], first, state.teamName, state.opponentName);
   // Players logged in stats but missing from the roster keep their stat line.
   for (const [id, ps] of Object.entries(state.playerStats ?? {})) {
@@ -1303,10 +1310,7 @@ export function rebuildGame(
 /** States after each entry, for showing the score and situation in the play-by-play. */
 export function replayTimeline(state: GameState, entries: Play[] = state.plays): GameState[] {
   const out: GameState[] = [];
-  const first =
-    state.firstPossession ??
-    state.plays.find((e) => !isMarker(e) && e.possession)?.possession ??
-    state.possession;
+  const first = openingPossession(state);
   let g = makeInitialGameState(state.roster ?? [], first, state.teamName, state.opponentName);
   for (const [id, ps] of Object.entries(state.playerStats ?? {})) {
     g.playerStats[id] ??= makeEmptyPlayerStats(ps.name, ps.number);
