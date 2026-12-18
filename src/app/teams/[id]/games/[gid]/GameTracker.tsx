@@ -384,7 +384,7 @@ export default function GameTracker({
                   <button
                     type="button"
                     onClick={() => setMode("normal")}
-                    className={`rounded-xl py-4 font-bold ${
+                    className={`rounded-xl px-2 py-4 text-sm font-bold leading-tight sm:text-base ${
                       activeMode === "normal"
                         ? "bg-blue-600 text-white"
                         : "bg-gray-100"
@@ -395,7 +395,7 @@ export default function GameTracker({
                   <button
                     type="button"
                     onClick={() => setMode("pointAfter")}
-                    className={`rounded-xl py-4 font-bold ${
+                    className={`rounded-xl px-2 py-4 text-sm font-bold leading-tight sm:text-base ${
                       activeMode === "pointAfter"
                         ? "bg-purple-600 text-white"
                         : "bg-gray-100"
@@ -406,7 +406,7 @@ export default function GameTracker({
                   <button
                     type="button"
                     onClick={() => setMode("penalty")}
-                    className={`rounded-xl py-4 font-bold ${
+                    className={`rounded-xl px-2 py-4 text-sm font-bold leading-tight sm:text-base ${
                       activeMode === "penalty"
                         ? "bg-red-600 text-white"
                         : "bg-gray-100"
@@ -706,35 +706,35 @@ export default function GameTracker({
             type="button"
             onClick={() => setShowUndoConfirm(true)}
             disabled={state.plays.length === 0}
-            className="rounded-xl bg-orange-600 py-3 font-bold text-white disabled:opacity-50"
+            className="rounded-xl bg-orange-600 px-1 py-3 text-sm leading-tight sm:text-base font-bold text-white disabled:opacity-50"
           >
             Undo
           </button>
           <button
             type="button"
             onClick={() => setShowPlays(true)}
-            className="rounded-xl bg-blue-600 py-3 font-bold text-white"
+            className="rounded-xl bg-blue-600 px-1 py-3 text-sm leading-tight sm:text-base font-bold text-white"
           >
             Plays
           </button>
           <button
             type="button"
             onClick={() => setShowSettings(true)}
-            className="rounded-xl bg-gray-600 py-3 font-bold text-white"
+            className="rounded-xl bg-gray-600 px-1 py-3 text-sm leading-tight sm:text-base font-bold text-white"
           >
             Settings
           </button>
           <button
             type="button"
             onClick={() => setShowStatsPanel(true)}
-            className="rounded-xl bg-purple-600 py-3 text-center font-bold text-white"
+            className="rounded-xl bg-purple-600 px-1 py-3 text-sm leading-tight sm:text-base text-center font-bold text-white"
           >
             Stats
           </button>
           <button
             type="button"
             onClick={handleEndGame}
-            className="rounded-xl bg-red-600 py-3 font-bold text-white"
+            className="rounded-xl bg-red-600 px-1 py-3 text-sm leading-tight sm:text-base font-bold text-white"
           >
             {state.half === 1 ? "End Half" : "End Game"}
           </button>
