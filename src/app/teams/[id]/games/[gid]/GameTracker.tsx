@@ -24,7 +24,7 @@ import { keepFilmTimes } from "@/lib/film/sync";
 import { canHavePlayPenalty, shortPlayLabel } from "@/lib/csv";
 import SpotEditor from "@/components/game/SpotEditor";
 import LogSnap from "@/components/game/LogSnap";
-import { awaitingPointAfter, lastScoringCheckEntry, localIsoTimestamp, MIDFIELD, onsideAvailable, type OnsideOutcome } from "@/lib/game-engine";
+import { awaitingPointAfter, lastScoringCheckEntry, localIsoTimestamp, MIDFIELD, onsideAvailable, secondHalfReceiver, type OnsideOutcome } from "@/lib/game-engine";
 import YardStepper from "@/components/game/YardStepper";
 import AddPlayerToGame from "@/components/game/AddPlayerToGame";
 import type { GameState, Possession } from "@/lib/types";
@@ -143,6 +143,8 @@ export default function GameTracker({
 
   function handleEndGame() {
     if (state.half === 1) {
+      // Default to whoever didn't start the game with the ball; still changeable.
+      setEndHalfReceiver(secondHalfReceiver(state));
       setShowEndHalfDialog(true);
       return;
     }
