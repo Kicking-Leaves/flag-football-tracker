@@ -37,7 +37,7 @@ export default function OverlayLinkCard({
 
   const chosen = which === "game" && gameToken ? gameToken : token;
   const url = origin
-    ? `${origin}/overlay/${chosen}?delay=6&pos=${position}`
+    ? `${origin}/overlay/${chosen}?pos=${position}`
     : "";
 
   async function copy() {

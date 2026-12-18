@@ -5,6 +5,12 @@ import { overlayFrames } from "@/lib/scorebug";
 import { isScorebugPosition } from "@/components/overlay/ScorebugBar";
 import OverlayScorebug from "./OverlayScorebug";
 
+/**
+ * Seconds the scoreboard trails the scorer, to line up with the stream. Links
+ * leave it out so this default applies; `?delay=` overrides it.
+ */
+const DEFAULT_DELAY_SECONDS = 4;
+
 // The overlay must never be cached: a stale scorebug is worse than none.
 export const dynamic = "force-dynamic";
 
@@ -49,7 +55,7 @@ export default async function OverlayPage({
         token={token}
         initial={overlayFrames(row)}
         position={position}
-        delaySeconds={num(query.delay, 6, 0, 60)}
+        delaySeconds={num(query.delay, DEFAULT_DELAY_SECONDS, 0, 60)}
         scale={num(query.scale, 1, 0.3, 3)}
         debug={one(query.debug) === "1"}
       />
