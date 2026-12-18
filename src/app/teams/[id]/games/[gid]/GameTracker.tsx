@@ -1,8 +1,9 @@
 "use client";
 
 import OverlayLinkCard from "@/components/overlay/OverlayLinkCard";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useHydrated } from "@/hooks/useHydrated";
+import { useBottomBarRepair } from "@/hooks/useBottomBarRepair";
 import { useLeaveGuard } from "@/hooks/useLeaveGuard";
 import { readDraft, situationStamp, writeDraft } from "@/lib/draft";
 import Link from "next/link";
@@ -112,6 +113,8 @@ export default function GameTracker({
   }
 
   // Leaving mid-game asks first (recorded plays are already saved).
+  const bottomBar = useRef<HTMLDivElement>(null);
+  useBottomBarRepair(bottomBar, !state.completed);
   useLeaveGuard(
     !state.completed && state.plays.length > 0,
     "Leave the live game? Every recorded play is saved, and a play you're partway through will still be here when you come back.",
@@ -695,7 +698,10 @@ export default function GameTracker({
 
       {/* Bottom nav (always present during active gameplay) */}
       {!state.completed && (
-        <div className="fixed bottom-0 left-0 right-0 grid grid-cols-5 gap-2 border-t-2 bg-white p-4">
+        <div
+          ref={bottomBar}
+          className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 gap-2 border-t-2 bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+        >
           <button
             type="button"
             onClick={() => setShowUndoConfirm(true)}
