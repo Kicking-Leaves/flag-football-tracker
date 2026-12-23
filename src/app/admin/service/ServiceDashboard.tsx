@@ -243,10 +243,7 @@ export default function ServiceDashboard({ stats }: { stats: ServiceStats }) {
         {(health.failed_cameras.length > 0 || health.inboxes.errors.length > 0) && (
           <div className="mt-3 space-y-1 rounded-xl border border-gray-200 bg-white p-3 text-sm">
             {health.failed_cameras.map((c, i) => (
-              <p key={i}>
-                <strong>{c.team}</strong> vs {c.opponent ?? "?"}: {c.name} — {c.error ?? "stuck processing"}{" "}
-                <span className="text-xs text-gray-500">({ago(c.updated_at, now)})</span>
-              </p>
+              <FailedCameraRow key={c.id ?? i} camera={c} ago={ago(c.updated_at, now)} />
             ))}
             {health.inboxes.errors.map((e, i) => (
               <p key={`i${i}`}>
@@ -617,6 +614,54 @@ export default function ServiceDashboard({ stats }: { stats: ServiceStats }) {
           </details>
         )}
       </Section>
+    </div>
+  );
+}
+
+/** One failed or stuck camera: what went wrong, a link to its game's Film page, and Retry. */
+function FailedCameraRow({ camera: c, ago }: { camera: ServiceStats["health"]["failed_cameras"][number]; ago: string }) {
+  const [state, setState] = useState<"idle" | "busy" | "done">("idle");
+  const [error, setError] = useState<string | null>(null);
+  const filmHref = c.team_id && c.game_id ? `/teams/${c.team_id}/games/${c.game_id}/film` : null;
+
+  async function retry() {
+    if (!c.id) return;
+    setState("busy");
+    setError(null);
+    try {
+      const res = await fetch(`/api/film/cameras/${c.id}/retry`, { method: "POST" });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(body?.error ?? `Couldn't restart it (${res.status}).`);
+      }
+      setState("done");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't restart it.");
+      setState("idle");
+    }
+  }
+
+  return (
+    <div className="border-b border-gray-100 pb-2 last:border-0 last:pb-0">
+      <p>
+        <strong>{c.team}</strong> vs {c.opponent ?? "?"}
+        {c.game_date ? ` (${new Date(c.game_date).toLocaleDateString()})` : ""}: {c.name} —{" "}
+        {c.error ?? "stuck processing"} <span className="text-xs text-gray-500">({ago})</span>
+      </p>
+      <div className="mt-1 flex flex-wrap items-center gap-3 text-sm">
+        {filmHref && (
+          <Link href={filmHref} className="font-semibold text-blue-700 underline">
+            Open film ›
+          </Link>
+        )}
+        {c.id && c.status === "failed" && state !== "done" && (
+          <button type="button" onClick={retry} disabled={state === "busy"} className="font-semibold text-blue-700 underline disabled:opacity-50">
+            {state === "busy" ? "Retrying…" : "Retry"}
+          </button>
+        )}
+        {state === "done" && <span className="text-green-700">Restarted. Progress shows on the Film page.</span>}
+        {error && <span className="text-red-700">{error}</span>}
+      </div>
     </div>
   );
 }
