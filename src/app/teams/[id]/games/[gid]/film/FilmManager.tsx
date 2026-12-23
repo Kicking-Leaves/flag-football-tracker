@@ -45,10 +45,19 @@ export default function FilmManager({
   configured: boolean;
   shareEmail: string | null;
 }) {
-  const [cameras, setCameras] = useState(initialCameras);
+  const [rawCameras, setCameras] = useState(initialCameras);
   const [watches, setWatches] = useState(initialWatches);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  // Cameras just restarted: the row still says "failed" until the worker
+  // boots (20-30 s), so show "Waiting to start" and keep checking until the
+  // row changes. Keyed by id → the row's updated_at when Retry was tapped.
+  const [restarting, setRestarting] = useState<Record<string, { updatedAt: string; since: number }>>({});
+  const cameras = rawCameras.map((c) =>
+    restarting[c.id] && c.status === "failed" && c.updated_at === restarting[c.id].updatedAt
+      ? { ...c, status: "queued" as const, error: null, progress: 0 }
+      : c,
+  );
   const working = cameras.some((c) => isFilmInProgress(c.status));
   const watching = watches.some((w) => w.active);
 
@@ -57,6 +66,16 @@ export default function FilmManager({
       const next = await api<{ cameras: FilmCameraView[]; watches: FilmWatch[] }>(`/api/film/games/${gameId}/cameras`);
       setCameras(next.cameras);
       setWatches(next.watches);
+      // Stop waiting on a restart once its row changes, or after 3 minutes
+      // (then it shows as failed again and can be retried).
+      const now = Date.now();
+      setRestarting((r) => {
+        const keep = Object.entries(r).filter(([id, v]) => {
+          const row = next.cameras.find((c) => c.id === id);
+          return row && row.updated_at === v.updatedAt && now - v.since < 3 * 60_000;
+        });
+        return keep.length === Object.keys(r).length ? r : Object.fromEntries(keep);
+      });
     } catch {
       // Keep showing the last good list; the next poll will try again.
     }
@@ -107,7 +126,14 @@ export default function FilmManager({
   }
 
   function retry(c: FilmCameraView) {
-    void act(`retry:${c.id}`, () => api(`/api/film/cameras/${c.id}/retry`, { method: "POST" }), "Couldn't restart the camera.");
+    void act(
+      `retry:${c.id}`,
+      async () => {
+        await api(`/api/film/cameras/${c.id}/retry`, { method: "POST" });
+        setRestarting((r) => ({ ...r, [c.id]: { updatedAt: c.updated_at, since: Date.now() } }));
+      },
+      "Couldn't restart the camera.",
+    );
   }
 
   return (
