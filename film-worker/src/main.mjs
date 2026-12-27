@@ -33,6 +33,7 @@ import {
   exportPath,
   planCameraImports,
   matchGame,
+  fetchWithRetry,
   md5Matches,
   parseGameFolderName,
   teamForFolder,
@@ -340,11 +341,13 @@ async function startImportJob(cameraId) {
   const job = env("FILM_JOB_NAME");
   const client = await runAuth.getClient();
   const { token } = await client.getAccessToken();
-  const res = await fetch(`https://run.googleapis.com/v2/projects/${project}/locations/${region}/jobs/${job}:run`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ overrides: { containerOverrides: [{ args: ["import", cameraId] }] } }),
-  });
+  const res = await fetchWithRetry(() =>
+    fetch(`https://run.googleapis.com/v2/projects/${project}/locations/${region}/jobs/${job}:run`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ overrides: { containerOverrides: [{ args: ["import", cameraId] }] } }),
+    }),
+  );
   if (!res.ok) throw new Error(`Couldn't start import (${res.status}): ${await res.text()}`);
 }
 

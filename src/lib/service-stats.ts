@@ -142,6 +142,11 @@ export interface ServiceStats {
     };
     cameras: { total: number; ready: number; failed: number; running: number; stuck: number };
     failed_cameras: {
+      /** Absent until the 20261209120000 migration is applied. */
+      id?: string;
+      game_id?: string;
+      team_id?: string;
+      status?: string;
       name: string;
       error: string | null;
       updated_at: string;

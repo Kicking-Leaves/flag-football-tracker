@@ -5,6 +5,7 @@
 import { GoogleAuth } from "google-auth-library";
 import { Storage } from "@google-cloud/storage";
 import { isVideoFile, type DriveVideo } from "./drive";
+import { fetchWithRetry } from "./retry";
 
 interface FilmConfig {
   project: string;
@@ -127,14 +128,13 @@ export async function checkDriveFolder(folderId: string): Promise<{ name: string
 export async function startFilmJob(command: "import" | "process" | "export", id: string): Promise<void> {
   const { project, region, job } = requireConfig();
   const token = await accessToken(["https://www.googleapis.com/auth/cloud-platform"]);
-  const res = await fetch(
-    `https://run.googleapis.com/v2/projects/${project}/locations/${region}/jobs/${job}:run`,
-    {
+  const res = await fetchWithRetry(() =>
+    fetch(`https://run.googleapis.com/v2/projects/${project}/locations/${region}/jobs/${job}:run`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ overrides: { containerOverrides: [{ args: [command, id] }] } }),
       cache: "no-store",
-    },
+    }),
   );
   if (!res.ok) throw new FilmError(`Couldn't start the film worker (${res.status}).`, 502);
 }
@@ -144,12 +144,14 @@ export async function runWatcherNow(): Promise<void> {
   const { project, region } = requireConfig();
   const job = process.env.FILM_WATCHER_JOB_NAME || "film-watcher";
   const token = await accessToken(["https://www.googleapis.com/auth/cloud-platform"]);
-  const res = await fetch(`https://run.googleapis.com/v2/projects/${project}/locations/${region}/jobs/${job}:run`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: "{}",
-    cache: "no-store",
-  });
+  const res = await fetchWithRetry(() =>
+    fetch(`https://run.googleapis.com/v2/projects/${project}/locations/${region}/jobs/${job}:run`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: "{}",
+      cache: "no-store",
+    }),
+  );
   if (!res.ok) throw new FilmError(`Couldn't start the folder check (${res.status}).`, 502);
 }
 

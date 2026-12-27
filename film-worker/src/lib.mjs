@@ -88,6 +88,35 @@ export function md5Matches(driveHex, gcsBase64) {
   return Buffer.from(gcsBase64, "base64").toString("hex") === driveHex.toLowerCase();
 }
 
+/** Google's "try again" answers: rate limits and server-side errors. */
+export function isTransientStatus(status) {
+  return status === 429 || status >= 500;
+}
+
+/**
+ * Runs a request, retrying on Google's transient errors (429, 5xx) and on
+ * network failures, after 2 s, 5 s and 15 s. A brief Cloud Run outage
+ * ("503 The service is currently unavailable") otherwise left a camera
+ * failed without ever starting. Returns the last response either way.
+ */
+export async function fetchWithRetry(
+  doFetch,
+  { waits = [2000, 5000, 15000], sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {},
+) {
+  for (let i = 0; ; i++) {
+    let res;
+    try {
+      res = await doFetch();
+    } catch (err) {
+      if (i >= waits.length) throw err;
+      await sleep(waits[i]);
+      continue;
+    }
+    if (res.ok || !isTransientStatus(res.status) || i >= waits.length) return res;
+    await sleep(waits[i]);
+  }
+}
+
 /** Keep error text short enough to show in the app. */
 export function shortError(err) {
   const text = err instanceof Error ? err.message : String(err);
